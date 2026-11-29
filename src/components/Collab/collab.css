@@ -163,7 +163,7 @@
 
 .cb-chip--ghost { visibility: hidden; }
 .cb { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-.cb-ring { touch-action: none; }
+.cb-ring { touch-action: pan-y; }   /* a still press holds; a vertical drag still scrolls the page */
 
 /* attention-grabbing, glowing hold button */
 .cb-ring { background: radial-gradient(circle at 50% 38%, rgba(255,255,255,.55), rgba(255,236,190,.26) 70%);

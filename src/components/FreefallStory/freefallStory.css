@@ -579,7 +579,8 @@ html.is-mobile .fs .stage-inner.is-shake { animation: none; }
 .fs .disc-face--logo { display: grid; place-items: center; background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--c) 34%, #0b0907) 0%, color-mix(in srgb, var(--c) 9%, #060504) 58%, #050403 100%); box-shadow: 0 30px 90px rgba(0,0,0,.6), 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent), inset 0 0 80px color-mix(in srgb, var(--c) 24%, transparent); }
 .fs .logo-plate { position: relative; z-index: 2; width: 54%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: #fff;
   box-shadow: 0 0 0 .55vmin rgba(255,255,255,.92), 0 0 0 1.3vmin color-mix(in srgb, var(--c) 45%, transparent), 0 0 7vmin 1vmin color-mix(in srgb, var(--c) 60%, transparent), 0 3vmin 6vmin rgba(0,0,0,.55);
-  opacity: calc(.15 + var(--p) * .85); transform: scale(calc(.72 + var(--p) * .28)) rotate(calc((1 - var(--p)) * -14deg)); }
+  opacity: .15; transform: scale(.72) rotate(-14deg); transition: opacity .6s cubic-bezier(.22,.8,.22,1), transform .8s cubic-bezier(.22,.8,.22,1); }
+.fs .disc.is-in .logo-plate { opacity: 1; transform: none; }   /* class-driven (engine.js): the plate's big glow shadows are no longer repainted per scroll step */
 .fs .logo-plate.is-sq { border-radius: 22%; }
 .fs .logo-plate img { width: 100%; height: 100%; object-fit: cover; }
 /* a slow orbit of two small lights around the logo */
@@ -770,8 +771,13 @@ html.is-mobile .fs .stage-inner.is-shake { animation: none; }
 .fs .segs i.on { background: var(--c); box-shadow: 0 0 8px var(--c); }
 
 /* text column: staged entrance tied to scroll progress, chip + button micro-interactions */
-.fs .screen-meta > * { opacity: calc(.1 + var(--p) * 1.4); transform: translate3d(0, calc((1 - var(--p)) * 18px), 0); }
-.fs .screen-meta > *:nth-child(2) { transition-delay: .04s; }
+/* the copy reveals once per card as a compositor transition (engine.js flips .is-in): no per-scroll-frame restyle, no repaint of the text */
+.fs .screen-meta > * { opacity: .08; transform: translate3d(0, 18px, 0); transition: opacity .5s cubic-bezier(.22,.8,.22,1), transform .65s cubic-bezier(.22,.8,.22,1); }
+.fs .screen-meta.is-in > * { opacity: 1; transform: translate3d(0, 0, 0); }
+.fs .screen-meta.is-in > *:nth-child(2) { transition-delay: .05s; }
+.fs .screen-meta.is-in > *:nth-child(3) { transition-delay: .1s; }
+.fs .screen-meta.is-in > *:nth-child(4) { transition-delay: .15s; }
+.fs .screen-meta.is-in > *:nth-child(5) { transition-delay: .2s; }
 .fs .screen-skills li { transition: transform .3s cubic-bezier(.2,.8,.2,1), background .3s, box-shadow .3s; }
 .fs .screen-skills li:hover { transform: translateY(-3px); background: color-mix(in srgb, var(--c) 26%, transparent); box-shadow: 0 8px 22px -8px var(--c); }
 .fs .screen-cta { transition: background .3s, color .3s, border-color .3s, transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s; }
@@ -790,7 +796,7 @@ html.is-mobile .fs .stage-inner.is-shake { animation: none; }
 .fs .screen:not(.is-act) .sb-mesh, .fs .screen:not(.is-act) .sb-sparks b, .fs .screen:not(.is-act) .logo-orbit, .fs .screen:not(.is-act) .bar-count .live { animation-play-state: paused; }
 html.is-mobile .fs .screen-beam { opacity: .5; }
 html.is-mobile .fs .screen-beam::before { animation: none; }
-@media (prefers-reduced-motion: reduce) { .fs .sb-mesh, .fs .sb-sparks b, .fs .screen-beam::before, .fs .bar-count .live { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fs .sb-mesh, .fs .sb-sparks b, .fs .screen-beam::before, .fs .bar-count .live { animation: none; } .fs .screen-meta > *, .fs .logo-plate { transition: none; } }
 
 
 /* =====================================================================================================

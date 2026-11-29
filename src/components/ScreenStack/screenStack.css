@@ -39,11 +39,13 @@
   position: absolute; left: 50%; top: 50%; margin: 0;
   width: min(66vw, 1180px); aspect-ratio: 16 / 10; margin-left: calc(min(66vw, 1180px) / -2); margin-top: calc(min(66vw, 1180px) * -0.3125);
   border-radius: var(--r); overflow: hidden; background: #0c0e14; transform-origin: 50% 50%; will-change: transform, opacity; backface-visibility: hidden;
-  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.07);
+  box-shadow: 0 26px 46px -22px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.07);
   transform: translate3d(0, 60vh, 0) rotateX(60deg);
+  contain: layout style; transform-style: flat;
 }
 .ss-card img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
-.ss-card::after { content: ""; position: absolute; inset: 0; background: #000; opacity: var(--d); pointer-events: none; }
+/* the shade on the cards further back: a layer of its own, faded on the compositor (the old ::after repainted the whole card every frame) */
+.ss-dim { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; will-change: opacity; }
 
 /* ---- headline ---- */
 .ss-line {
@@ -72,6 +74,7 @@
   .ss-b { height: 280vh; }
   .ss-card { width: 88vw; margin-left: -44vw; margin-top: -27.5vw; }
   .ss-card:nth-child(n + 6) { display: none; }
+  .ss-card { box-shadow: 0 14px 26px -16px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.07); }
   .ss-title { max-width: 11ch; }
   .ss-works { grid-template-columns: 1fr; gap: 44px; }
 }
@@ -87,12 +90,15 @@
 .ss.is-static .ss-work { opacity: 1 !important; transform: none !important; }
 
 /* ---- ambient light + floor ---- */
-.ss-amb { position: absolute; inset: 0; pointer-events: none; overflow: hidden; --ax: 60%; --ay: 80%; --ao: 0.45; --px: 0; --py: 0; }
-.ss-amb-a, .ss-amb-b { position: absolute; inset: -6%; will-change: transform; }
-.ss-amb-a { background: radial-gradient(48% 46% at var(--ax) var(--ay), rgba(63, 114, 238, 0.34), rgba(63, 114, 238, 0) 72%); opacity: var(--ao); transform: translate3d(calc(var(--px) * 1.6vw), calc(var(--py) * 1.2vh), 0); }
-.ss-amb-b { background: radial-gradient(30% 30% at calc(var(--ax) + 15%) calc(var(--ay) - 12%), rgba(143, 123, 255, 0.22), rgba(143, 123, 255, 0) 70%); opacity: var(--ao); animation: ss-breathe 12s ease-in-out infinite alternate; }
-@keyframes ss-breathe { from { transform: translate3d(calc(var(--px) * -2.4vw), calc(var(--py) * -1.8vh), 0) scale(1); } to { transform: translate3d(calc(var(--px) * -2.4vw - 2vw), calc(var(--py) * -1.8vh + 1.5vh), 0) scale(1.1); } }
-.ss-floor { position: absolute; left: 50%; top: var(--fy, 80vh); width: var(--fw, 50vw); height: 16vh; margin-left: calc(var(--fw, 50vw) / -2); opacity: var(--fo, 0);
+.ss-amb { position: absolute; inset: 0; pointer-events: none; overflow: hidden; contain: strict; }
+/* both glows are fixed gradients that are only MOVED (transform) and faded (opacity) from screenStack.js: nothing here is ever repainted while scrolling */
+.ss-amb-a, .ss-amb-b { position: absolute; inset: -6%; opacity: 0; will-change: transform, opacity; transform: translate3d(0, 0, 0); }
+.ss-amb-a { background: radial-gradient(48% 46% at 50% 50%, rgba(63, 114, 238, 0.34), rgba(63, 114, 238, 0) 72%); }
+.ss-amb-b::before { content: ""; position: absolute; inset: 0; background: radial-gradient(30% 30% at 50% 50%, rgba(143, 123, 255, 0.22), rgba(143, 123, 255, 0) 70%); animation: ss-breathe 12s ease-in-out infinite alternate; animation-play-state: paused; will-change: transform; }
+.ss-sticky.is-near .ss-amb-b::before { animation-play-state: running; }
+.ss.is-static .ss-amb-a { opacity: 0.6; }
+@keyframes ss-breathe { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-2vw, 1.5vh, 0) scale(1.1); } }
+.ss-floor { position: absolute; left: 50%; top: 0; width: var(--fw, 50vw); height: 16vh; opacity: 0; transform: translate3d(-50%, 80vh, 0); transform-origin: 50% 0; will-change: transform, opacity;
   background: radial-gradient(50% 60% at 50% 0%, rgba(63, 114, 238, 0.4), rgba(63, 114, 238, 0) 72%); }
 .ss-floor::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(126, 162, 255, 0.55), transparent); }
 

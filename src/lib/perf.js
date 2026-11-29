@@ -54,6 +54,9 @@ if (typeof document !== "undefined") {
  * Phones start capped; other devices get capped automatically if they are measured to be struggling.
  */
 export const perf = { frameMs: IS_MOBILE ? (TIER >= 2 ? 50 : 33) : 0, hold: false, tier: TIER };   // hold: true while a phone is mid-transition; decorative canvases keep their last frame
+/** Shared scroll clock: heavy decorative scenes (WebGL) read `scrub.until` and drop to a trickle while the page is moving, so scrolling owns the frame budget. */
+export const scrub = { until: 0 };
+if (typeof window !== "undefined") window.addEventListener("scroll", () => { scrub.until = performance.now() + 140; }, { passive: true });
 /** true when a loop that last ran at `last` should skip this rAF tick */
 export const skipFrame = (now, last) => perf.frameMs > 0 && now - last < perf.frameMs - 2;
 

@@ -148,16 +148,16 @@ export default function Garden({ embedded = false, ctl = null }) {
       let scrolling = false, sTimer = 0;
       const idleQ = [];
       const onScrollMove = () => {
-        if (!scrolling) { scrolling = true; if (root.current) root.current.dataset.scrolling = "1"; }
+        if (!scrolling) { scrolling = true; if (IS_MOBILE && root.current) root.current.dataset.scrolling = "1"; }
         clearTimeout(sTimer);
         sTimer = setTimeout(() => {
           scrolling = false;
-          if (root.current) delete root.current.dataset.scrolling;
+          if (IS_MOBILE && root.current) delete root.current.dataset.scrolling;
           while (idleQ.length) idleQ.shift()();
         }, 150);
       };
-      if (IS_MOBILE) window.addEventListener("scroll", onScrollMove, { passive: true });
-      const whenIdle = (fn) => { if (IS_MOBILE && scrolling) idleQ.push(fn); else fn(); };
+      window.addEventListener("scroll", onScrollMove, { passive: true });
+      const whenIdle = (fn) => { if (scrolling) idleQ.push(fn); else fn(); };
 
       /* ---------------- plant renderer ---------------- */
       const render = (i) => {

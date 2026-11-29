@@ -7,7 +7,6 @@ import Dive from "./components/Dive/Dive.jsx";
 import Horizon from "./components/Horizon/Horizon.jsx";
 import Bloom from "./components/Finale/Bloom.jsx";
 import Finale from "./components/Finale/Finale.jsx";
-import Pendulum from "./components/Pendulum/Pendulum.jsx";
 import Showreel from "./components/Showreel/Showreel.jsx";
 import FreefallStory from "./components/FreefallStory/FreefallStory.jsx";
 import Warp from "./components/Warp/Warp.jsx";
@@ -153,10 +152,6 @@ export default function App() {
         <Finale />
         {/* what I do: endless ribbon, orange scene, pinned horizontal scroll (Horizon/) */}
         <Horizon />
-      {/* the pendulum: a rope swings between two worlds; the "Try it for" bar re-themes it (Pendulum/). Sits right before the capabilities / showreel block */}
-      <Seam to="#03050a" accent="150,175,255" span={12} glow={18} />
-      <Pendulum />
-      <Seam to="#000000" accent="150,175,255" span={14} glow={20} />
       {/* "Selected work": a fan of product screens that squares up into one as you scroll, then a word-by-word headline and the three projects */}
       <Showreel />
       <ScreenStack />

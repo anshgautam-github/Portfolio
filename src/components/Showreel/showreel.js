@@ -1,5 +1,6 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { scrub } from "../../lib/perf.js";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -55,7 +56,7 @@ export default function initShowreel(root) {
     flowEnd = tc - H * 0.54;
   };
 
-  const S = { target: 0, cur: 0, last: -1 };
+  const S = { target: 0, cur: 0, last: -1, cp: "", stops: "" };
 
   const draw = (p) => {
     /* ---- the column ---- */
@@ -96,13 +97,15 @@ export default function initShowreel(root) {
       stops += `${i ? "," : ""}transparent ${(left - 0.5).toFixed(1)}px,${TINTS[i]} ${(left - 0.5).toFixed(1)}px,${TINTS[i]} ${(left + width + 0.5).toFixed(1)}px,transparent ${(left + width + 0.5).toFixed(1)}px`;
       L.push(left); R.push(left + width);
     }
+    /* only touch the style system when something really changed: re-parsing an identical clip path / a 7-stop gradient every frame is pure waste */
     const cp = `path('${path}')`;
-    media.style.clipPath = cp;
     const ta = 1 - easeOut(seg(p, 0.5, 0.8));
-    tint.style.clipPath = cp;
+    if (cp !== S.cp) { S.cp = cp; media.style.clipPath = cp; if (ta >= 0.01) tint.style.clipPath = cp; }
     tint.style.opacity = ta.toFixed(3);
-    tint.style.visibility = ta < 0.01 ? "hidden" : "visible";
-    if (ta >= 0.01) tint.style.background = `linear-gradient(180deg,rgba(255,255,255,.14),rgba(110,30,0,.22)),linear-gradient(90deg,${stops})`;
+    const tv = ta < 0.01 ? "hidden" : "visible";
+    if (tv !== S.tv) { S.tv = tv; tint.style.visibility = tv; if (tv === "visible") tint.style.clipPath = cp; }
+    /* the pills only start to widen at p = 0.84, after the tint has already faded out, so while it is visible the gradient never changes */
+    if (ta >= 0.01 && stops !== S.stops) { S.stops = stops; tint.style.background = `linear-gradient(180deg,rgba(255,255,255,.14),rgba(110,30,0,.22)),linear-gradient(90deg,${stops})`; }
     media.style.transform = `scale(${lerp(1.16, 1, easeOut(seg(p, 0.48, 1))).toFixed(4)})`;
 
     /* yellow bridges in the gaps while the pills are tall and still apart */
@@ -117,9 +120,12 @@ export default function initShowreel(root) {
     }
 
     /* button + hint */
-    const bi = easeOut(seg(p, 0.5, 0.58));
-    btn.style.opacity = bi.toFixed(3);
-    btn.style.transform = `translate3d(0,${(lerp(0.66, 0.86, easeInOut(seg(p, 0.5, 0.84))) * H).toFixed(1)}px,0)`;
+    /* the reel button is display:none (the handshake takes its place), so there is nothing to animate */
+    if (S.btnOn === undefined) S.btnOn = !!btn && getComputedStyle(btn).display !== "none";   /* read once, never per frame */
+    if (S.btnOn) {
+      btn.style.opacity = easeOut(seg(p, 0.5, 0.58)).toFixed(3);
+      btn.style.transform = `translate3d(0,${(lerp(0.66, 0.86, easeInOut(seg(p, 0.5, 0.84))) * H).toFixed(1)}px,0)`;
+    }
     if (hint) hint.style.opacity = easeOut(seg(p, 0.96, 1)).toFixed(3);
     stage.classList.toggle("is-full", p > 0.97);
     S.last = p;
@@ -131,9 +137,10 @@ export default function initShowreel(root) {
     onRefresh: (s) => { measure(); S.target = s.progress; S.cur = s.progress; draw(S.cur); },
   });
 
-  const tick = () => {
+  /* frame-rate independent easing: identical feel on 60 / 90 / 120 Hz screens (a fixed 0.14 per tick moved twice as fast at 120 Hz) */
+  const tick = (time, dtMs) => {
     const e = S.target - S.cur;
-    if (Math.abs(e) > 0.00005) { S.cur += e * 0.14; draw(S.cur); }
+    if (Math.abs(e) > 0.00005) { const k = 1 - Math.pow(1 - 0.14, Math.min(4, Math.max(0.25, (dtMs || 16.7) / 16.667))); S.cur += e * k; scrub.until = performance.now() + 140; draw(S.cur); }
     else if (S.cur !== S.target) { S.cur = S.target; draw(S.cur); }
   };
   gsap.ticker.add(tick);

@@ -12,6 +12,12 @@ export function mountWorkFx(stage) {
   if (!stage) return () => {};
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
   const narrow = window.matchMedia("(max-width: 760px)");   // phones: the depth shifts are off in the stylesheet, so are not written here
+  // phones / touch-only devices have no pointer and nothing here is visible there (glow layer hidden, depth off): do not run a frame loop,
+  // or read layout every frame while the page is scrolling.
+  if (narrow.matches || window.matchMedia("(hover: none) and (pointer: coarse)").matches) return () => {};
+  const root = document.documentElement;
+  let rc = null, rcT = -1e9;                            // stage rect, cached: a getBoundingClientRect per frame / per mouse move forced layout in the middle of the scroll
+  const stageRect = (now) => { if (!rc || now - rcT > 200) { rc = stage.getBoundingClientRect(); rcT = now; } return rc; };
   const cards = Array.from(stage.querySelectorAll(".screen")).map((el) => ({
     el, gw: el.querySelector(".sb-gw"), grid: el.querySelector(".sb-grid"), spot: el.querySelector(".sb-spot"), title: el.querySelector(".screen-title"), disc: el.querySelector(".disc"), plate: el.querySelector(".logo-plate"), sx: "", sy: "", d: "",
   }));
@@ -19,7 +25,7 @@ export function mountWorkFx(stage) {
 
   const onMove = (e) => {
     if (!vis) return;                                   // the stage is off screen: nothing to follow, and no layout read per mouse move
-    const r = stage.getBoundingClientRect();
+    const r = stageRect(performance.now());
     if (e.clientY < r.top || e.clientY > r.bottom) return;
     cx = e.clientX; cy = e.clientY;
     tx = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1);
@@ -32,7 +38,7 @@ export function mountWorkFx(stage) {
     raf = 0; if (!running) return;
     raf = requestAnimationFrame(loop);
     const live = has && now - lastMove < 3000;
-    if (!live && now - lastDraw < 32) return;           // idle drift: ~30fps is plenty
+    if (!live && (now - lastDraw < 32 || root.classList.contains("is-scrolling"))) return;   // idle drift: ~30fps, and it rests while the page scrolls
     lastDraw = now;
     const dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now)) / 1000)); lastT = now;
     const t = now / 1000;
@@ -40,8 +46,7 @@ export function mountWorkFx(stage) {
     // 1) reads
     const shown = cards.filter((c) => c.el.style.visibility !== "hidden");
     const act = (c) => c.el.classList.contains("is-act");   // the pointer glow only runs on the card in focus (the others are dimmed and have no glow layers)
-    const r = stage.getBoundingClientRect();
-    const rects = shown.map((c) => c.el.getBoundingClientRect());
+    const r = stageRect(now);
 
     // 2) maths
     if (!live) { tx = 0.4 * Math.sin(t * 0.37); ty = 0.28 * Math.sin(t * 0.29 + 1.2); cx = r.left + r.width * (0.5 + tx * 0.35); cy = r.top + r.height * (0.45 + ty * 0.35); }
@@ -52,8 +57,8 @@ export function mountWorkFx(stage) {
 
     // 3) writes
     for (let i = 0; i < shown.length; i++) {
-      const c = shown[i], cr = rects[i];
-      const sx = (cx - cr.left).toFixed(0) + "px", sy = (cy - cr.top).toFixed(0) + "px";
+      const c = shown[i];
+      const sx = (cx - r.left).toFixed(0) + "px", sy = (cy - r.top).toFixed(0) + "px";   // the card in focus sits on the stage, so the stage rect is its rect
       if (act(c) && (sx !== c.sx || sy !== c.sy)) {
         c.sx = sx; c.sy = sy;
         const X = parseInt(sx, 10), Y = parseInt(sy, 10);   // inline translates: no custom property restyling the whole card

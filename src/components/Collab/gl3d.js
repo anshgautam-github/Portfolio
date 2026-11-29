@@ -463,21 +463,39 @@ export function createGL3D(canvas) {
   vao = gl.createVertexArray(); gl.bindVertexArray(vao);
   // live photo backdrop: public/collab/scene.jpg (+ scene-map.png: R sky, G near vegetation, B cloud) — see liveScene() in the shader
   const pend = []; let tex = null, texMap = null, texA = 1780 / 1232;
-  const mk = (im, unit, flip) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
+  // Each texture goes up in two separate frames (pixels, then mipmaps) so no single frame eats the whole upload, and the image is decoded
+  // off the main thread first (img.decode) so texImage2D only copies pixels instead of decoding a 1780x1232 picture mid-scroll.
+  let loading = 2;
+  const mk = (im, unit, set) => {
+    let t = null;
+    pend.push(() => { t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im); });
+    pend.push(() => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); set(t); });
+  };
+  const load = (src, onImg) => {
+    const im = new Image(); im.decoding = "async";
+    const ok = () => { loading--; onImg(im); }, bad = () => { loading--; };
+    im.onerror = bad; im.src = src;
+    if (im.decode) im.decode().then(ok, () => { if (im.complete && im.naturalWidth) ok(); else bad(); }); else im.onload = ok;
+  };
   try {
     const base = (import.meta.env && import.meta.env.BASE_URL) || "/";
-    const im = new Image(), mm = new Image();
-    im.onload = () => { texA = im.naturalWidth / im.naturalHeight; pend.push(() => { tex = mk(im, 0); }); };
-    mm.onload = () => { pend.push(() => { texMap = mk(mm, 1); }); };
-    im.src = base + "collab/scene.jpg"; mm.src = base + "collab/scene-map.png";
-  } catch (e) { /* no photo: procedural scene */ }
+    load(base + "collab/scene.jpg", (im) => { texA = im.naturalWidth / im.naturalHeight; mk(im, 0, (t) => { tex = t; }); });
+    load(base + "collab/scene-map.png", (im) => mk(im, 1, (t) => { texMap = t; }));
+  } catch (e) { loading = 0; /* no photo: procedural scene */ }
   if (!par) poll();
   return {
     gl,
     ready: poll,
+    // Idle-time preparation (called from timers while the section is still off screen): finish the shader link, run the throw-away draw and
+    // upload ONE texture stage per call. Returns true once everything is on the GPU, so the first visible frame has nothing left to do.
+    warm() {
+      if (!poll()) return failed;
+      if (pend.length) { pend.shift()(); return false; }
+      return loading <= 0;
+    },
     // s: {t, p, tension, calm, hs(0..1 handshake), shake, jx, jy, mouse:[x,y], aspect}
     draw(w, h, s) {
       if (!poll()) return;

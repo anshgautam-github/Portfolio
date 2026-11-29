@@ -171,5 +171,5 @@ export function createScene(glCanvas, fxCanvas) {
 
   function reset() { st.p = 0; st.done = false; st.hs = 0; st.since = 0; parts.length = 0; rings.length = 0; st.onReset && st.onReset(); }
   function wake() { last = 0; acc = 0; nfr = 0; cool = performance.now() + 600; }
-  return { st, frame, resize, reset, wake };
+  return { st, frame, resize, reset, wake, warm: () => (gl3 ? gl3.warm() : true) };
 }

@@ -53,7 +53,7 @@
     radial-gradient(44vmax 36vmax at 84% 68%, rgba(217, 70, 239, 0.26), transparent 70%),
     radial-gradient(40vmax 32vmax at 76% 16%, rgba(6, 182, 212, 0.24), transparent 70%),
     radial-gradient(36vmax 30vmax at 28% 86%, rgba(244, 63, 94, 0.20), transparent 70%);
-  filter: blur(50px);
+  /* no blur(): the gradients are already soft, and a 50px blur on a layer this size re-ran on the GPU every frame */
   animation: tkAuroraDrift 20s ease-in-out infinite alternate;
   will-change: transform;
   opacity: 0.95;
@@ -99,7 +99,6 @@
   z-index: 0;
   pointer-events: none;
   background: conic-gradient(from 180deg at 50% 50%, transparent 0deg, rgba(99, 102, 241, 0.08) 25deg, rgba(168, 85, 247, 0.14) 45deg, transparent 65deg);
-  filter: blur(40px);
   animation: tkSweepRotate 32s linear infinite;
   transform-origin: 50% 50%;
 }
@@ -478,3 +477,11 @@ html.is-mobile .tk-sec { position: sticky; top: 0; }
 html.is-mobile .tk-aurora-glow, html.is-mobile .tk-light-sweep { filter: none; }
 html.is-mobile .tk-sec[data-rising="1"] .tk-bg, html.is-mobile .tk-sec[data-rising="1"] .tk-bg * { animation-play-state: paused !important; }
 html.is-mobile .tk-gwin { border-radius: 0 !important; }
+
+/* ---- the climb of the next scene: only transform / opacity move ---- */
+.tk-bg { will-change: transform, opacity; }
+/* the soft glow along the crest: a fixed-shape layer that rides on the rising scene, faded with opacity (replaces a 130px-blur box-shadow re-painted every frame) */
+.tk-crest { position: absolute; left: -8%; right: -8%; bottom: 100%; height: 38vh; pointer-events: none; opacity: 0; will-change: opacity;
+  background: radial-gradient(ellipse 58% 100% at 50% 100%, rgba(150,102,215,.55) 0%, rgba(238,111,78,.40) 34%, rgba(238,111,78,.12) 58%, transparent 74%); }
+/* while the scene climbs, nothing behind it animates (on every device; phones already did this) */
+.tk-sec[data-rising="1"] .tk-bg, .tk-sec[data-rising="1"] .tk-bg *, .tk-sec[data-rising="1"] .tk-dawn { animation-play-state: paused !important; }

@@ -32,6 +32,7 @@ export default function Toolkit() {
   const dawn = useRef(null);
   const rise = useRef(null);
   const gwin = useRef(null);
+  const crest = useRef(null);
   const inner = useRef(null);
   const gctl = useRef(null);
   const { mark, finaleLabel } = content.toolkit;
@@ -62,10 +63,10 @@ export default function Toolkit() {
                 start: "top top",
                 end: () => "+=" + T * H * PER,
                 pin: !IS_MOBILE,
-                scrub: IS_MOBILE ? true : 0.6,
+                scrub: IS_MOBILE ? true : 0.2,   // Lenis already eases the wheel; a long scrub on top made the hand-off trail the scroll
                 anticipatePin: IS_MOBILE ? 0 : 1,
                 onUpdate: (self) => {
-                  if (gctl.current) gctl.current.live(self.progress > (IS_MOBILE ? RISE + RISE_DUR * 0.92 : RISE + 0.8) / T);   // phones: the loops wake once the scene has arrived, not halfway up the climb
+                  if (gctl.current) gctl.current.live(self.progress > (RISE + RISE_DUR * 0.92) / T);   // the loops wake once the scene has arrived, not halfway up the climb: the climb itself only moves layers
                   const pe = self.progress > 0.97 ? "auto" : "none";
                   if (gwin.current && pe !== peLast) { peLast = pe; gwin.current.style.pointerEvents = pe; }
                   // once the scene has fully arrived the dark stage behind it is hidden: nothing under it is painted or composited any more
@@ -92,20 +93,19 @@ export default function Toolkit() {
         // phones: the rise is pure transform (compositor only). The morphing rounded crest, its glow, the zoom of the whole scene and the scale of the stage
         // behind were all re-painted / re-composited on the main thread every frame of the climb; here the scene is a flat card with a hairline edge instead.
         if (IS_MOBILE) { r.style.borderRadius = "0"; r.style.boxShadow = "0 -1px 0 rgba(190,205,255,.45)"; }
+        else r.style.boxShadow = "0 -2px 0 rgba(255,214,190,.34)";   // a hairline on the crest: no blur, so painting it is nearly free
         const shape = () => {
           if (IS_MOBILE) return;
           const q = IS_MOBILE ? 40 : 200;
           const kq = Math.round(st.k * q) / q;
-          const gq = IS_MOBILE ? 0 : Math.round(st.glow * 100) / 100;
-          const key = kq + "|" + gq;
+          const gq = Math.round(st.glow * 100) / 100;
+          // the glow is its own layer (tk-crest) and only its opacity changes: no blur is ever re-painted during the climb
+          if (crest.current) crest.current.style.opacity = gq.toFixed(2);
+          const key = kq + "";
           if (key === shapeKey) return;
           shapeKey = key;
           const rx = (W * 0.62 * kq).toFixed(1), ry = (H * 0.2 * kq).toFixed(1);
           r.style.borderRadius = kq === 0 ? "0" : `${rx}px ${rx}px 0 0 / ${ry}px ${ry}px 0 0`;
-          // the 130px-blur glow along the crest is re-painted every frame of the climb: phones skip it (the crest still reads from the hill shape)
-          r.style.boxShadow = gq > 0.002
-            ? `0 -2px 0 rgba(255,214,190,${(0.5 * gq).toFixed(3)}), 0 -14px 46px rgba(238,111,78,${(0.5 * gq).toFixed(3)}), 0 -40px 130px rgba(138,96,211,${(0.55 * gq).toFixed(3)})`
-            : "none";
         };
         gsap.set(r, { y: H * 1.04, force3D: true });
         gsap.set(g, { width: "100%", height: "100%" });
@@ -198,7 +198,7 @@ export default function Toolkit() {
         ref={dawn}
         aria-hidden="true"
         className="tk-dawn pointer-events-none absolute inset-x-0 bottom-0 z-10"
-        style={{ height: "58%", opacity: 0, background: "radial-gradient(70% 90% at 50% 112%, rgba(238,111,78,.5) 0%, rgba(138,96,211,.34) 38%, transparent 72%)", filter: IS_MOBILE ? "none" : "blur(18px)" }}
+        style={{ height: "58%", opacity: 0, background: "radial-gradient(70% 90% at 50% 112%, rgba(238,111,78,.5) 0%, rgba(138,96,211,.34) 38%, transparent 72%)", filter: "none" }}
       />
 
       {/* the wordmark that holds the stage; the scene rising from below carries it away */}
@@ -218,6 +218,7 @@ export default function Toolkit() {
 
       {/* the next section's scene: rises from below as a hill, flattens, and becomes the screen */}
       <div ref={rise} className="absolute inset-0 z-30 will-change-transform" style={{ borderRadius: "inherit" }}>
+        {!IS_MOBILE && <div ref={crest} className="tk-crest" aria-hidden="true" />}
         <div ref={gwin} className="tk-gwin" style={{ position: "absolute", left: 0, top: 0, transform: "none", borderRadius: "inherit", overflow: "hidden" }}>
           <div ref={inner} className="absolute inset-0 will-change-transform">
             <Garden embedded ctl={gctl} />

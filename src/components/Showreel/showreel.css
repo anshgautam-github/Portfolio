@@ -50,7 +50,7 @@
 
 /* ---- the handshake living inside the pills: it fills the stage, sleeps until the pills start to rise, and takes the pointer once the screen is full ---- */
 .sr-media .cb { height: 100%; min-height: 0; }
-.sr-stage:not(.is-reel) .sr-media { display: none; }
+/* stays laid out (hidden, not display:none) so the canvases are sized and warmed before the pills rise: nothing is measured or allocated mid-transition */
 .sr-stage.is-full .sr-media { pointer-events: auto; }
 
 .sr-media { contain: paint; }

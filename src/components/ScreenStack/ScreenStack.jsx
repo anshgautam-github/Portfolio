@@ -79,6 +79,7 @@ export default function ScreenStack() {
             {SCREENS.map((s, i) => (
               <figure className="ss-card" data-ss-card key={s.src} style={{ zIndex: SCREENS.length - i }}>
                 <img src={s.src} alt="" width="1440" height="900" decoding="async" loading={i < 3 ? "eager" : "lazy"} draggable="false" />
+                <i className="ss-dim" aria-hidden="true" />
               </figure>
             ))}
           </div>

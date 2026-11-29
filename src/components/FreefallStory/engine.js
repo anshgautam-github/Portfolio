@@ -422,7 +422,7 @@ export function mountFreefallStory(root, { base, mode }) {
   }));
 
   const screens = $$('.screen').map((el) => ({
-    el, title: $('.screen-title span', el), ring: $('.disc-ring', el), dim: $('.screen-dim', el), disc: $('.disc', el), meta: $('.screen-meta', el), vis: true, p: -1, tf: '', tt: '', rt: '', dv: -1,
+    el, title: $('.screen-title span', el), ring: $('.disc-ring', el), dim: $('.screen-dim', el), disc: $('.disc', el), meta: $('.screen-meta', el), vis: true, p: -1, on: false, tf: '', tt: '', rt: '', dv: -1,
   }));
   const workStageEl = $('.work-stage');
   const flatMQ = window.matchMedia('(max-width: 760px)');
@@ -886,7 +886,10 @@ export function mountFreefallStory(root, { base, mode }) {
       if (tt !== sc.tt) { sc.tt = tt; sc.title.style.transform = tt; }
       const ap = Math.round((i === 0 ? norm(entry, 0.15, 1) : clamp((d + 0.85) / 1.2)) * 100) / 100;
       // --p only on the two subtrees that read it (the disc and the copy), not on the whole card: it no longer restyles every descendant
-      if (ap !== sc.p) { sc.p = ap; sc.disc.style.setProperty('--p', ap); sc.meta.style.setProperty('--p', ap); }
+      // (it used to scrub --p on every frame, which restyled and repainted the copy and the logo glow on each scroll step.) Now it flips one class,
+      // with hysteresis so it can't chatter at the threshold, and the stylesheet plays the reveal as a compositor transition.
+      const on = sc.on ? ap > 0.2 : ap >= 0.5;
+      if (on !== sc.on) { sc.on = on; sc.disc.classList.toggle('is-in', on); sc.meta.classList.toggle('is-in', on); }
       const rt = `rotate(${f1(-S.y * 0.05)}deg)`;
       if (rt !== sc.rt) { sc.rt = rt; sc.ring.style.transform = rt; }
     });

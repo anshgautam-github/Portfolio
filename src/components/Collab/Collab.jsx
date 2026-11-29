@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createScene } from "./scene.js";
 import "./collab.css";
-import { skipFrame } from "../../lib/perf.js";
+import { skipFrame, scrub, IS_MOBILE } from "../../lib/perf.js";
 import { holdStart, holdLevel, holdStop, clasp } from "./handshakeSound.js";
 
 const EMAIL = "anshgautam1011@gmail.com";
@@ -22,8 +22,16 @@ export default function Collab() {
   useEffect(() => {
     const canvas = cv.current;
     let sc = null, ro = null;
-    let shaking = false, rect = null, rectAt = 0, morphTick = false, vis = false, raf = 0, last = performance.now(), alive = true;
-    // Build the (heavy) WebGL scene only when the section is about to come into view, not at page load.
+    let shaking = false, rect = null, rectAt = 0, morphTick = false, vis = false, reel = false, raf = 0, last = performance.now(), alive = true, skipN = 0, wt = 0, it = 0;
+    // The pills stage (when we live inside it) tells us when the scene is actually on screen: it stays laid out (so nothing is measured or
+    // allocated mid-transition) but hidden, and the loop only runs once the pills start to rise.
+    const stage = sec.current.closest(".sr-stage");
+    const isReel = () => !stage || stage.classList.contains("is-reel");
+    const isFull = () => !stage || stage.classList.contains("is-full");
+    const idle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 700 }) : setTimeout(fn, 120));
+    // Pre-warm: finish the shader link, the first draw and the texture uploads one small step at a time while the visitor is still on
+    // the capabilities text, so the opening transition has no first-frame hitch.
+    const warm = () => { wt = 0; if (!alive || !sc) return; if (!sc.warm()) wt = setTimeout(warm, 70); };
     const boot = () => {
       if (sc || !alive) return;
       sc = createScene(glc.current, canvas);
@@ -34,18 +42,28 @@ export default function Collab() {
       ro = new ResizeObserver(() => sc.resize());
       ro.observe(canvas);
       last = performance.now();
+      warm();
     };
-    const pre = new IntersectionObserver(([e]) => { if (e.isIntersecting) { boot(); pre.disconnect(); } }, { rootMargin: "250% 0px 250% 0px" });
-    pre.observe(sec.current);
-    const io = new IntersectionObserver(([e]) => { vis = e.isIntersecting; sec.current && sec.current.classList.toggle("is-live", vis); if (vis) { last = performance.now(); sc && sc.wake(); } }, { threshold: 0.05 });
+    // Boot when the whole showreel block comes within ~1.5 screens (not when the pills are already rising), and in an idle slot.
+    const pre = new IntersectionObserver(([e]) => { if (e.isIntersecting) { pre.disconnect(); it = idle(boot); } }, { rootMargin: "150% 0px 150% 0px" });
+    pre.observe(sec.current.closest(".sr") || sec.current);
+    const live = () => { const on = vis && reel; sec.current && sec.current.classList.toggle("is-live", on); if (on) { last = performance.now(); sc && sc.wake(); } };
+    const io = new IntersectionObserver(([e]) => { vis = e.isIntersecting; live(); }, { threshold: 0.05 });
     io.observe(sec.current);
     const C = 2 * Math.PI * 62; let fr = 0;
     const loop = (now) => {
       if (!alive) return;
       raf = requestAnimationFrame(loop);
       if (!vis || !sc) return;
+      { const r = isReel(); if (r !== reel) { reel = r; live(); } if (!reel) return; }
       if (skipFrame(now, last)) return;
-      { const st = sec.current && sec.current.closest(".sr-stage"); if (st && !st.classList.contains("is-full")) { morphTick = !morphTick; if (morphTick) return; } }
+      {
+        // While the page is moving (the pills rising, or scrolling past) and nobody is holding, the scene is idle scenery: draw it at a
+        // trickle so the compositor and the scroll own the frame budget. Holding / the lock animation always run at full rate.
+        const s0 = sc.st, busy = holding.current || (!s0.done && s0.p > 0.001) || s0.flash > 0.01 || s0.shake > 0.01 || (s0.done && s0.hs < 1);
+        if (!busy && now < scrub.until) { if (++skipN % (IS_MOBILE ? 6 : 3)) return; }
+        else if (!isFull()) { morphTick = !morphTick; if (morphTick) return; }
+      }
       if (ptr.current && sec.current) { if (!rect || now - rectAt > 400) { rect = sec.current.getBoundingClientRect(); rectAt = now; } const r = rect; sc.st.mouseT = [((ptr.current[0] - r.left) / r.width - 0.5) * 2, -((ptr.current[1] - r.top) / r.height - 0.5) * 2]; ptr.current = null; }
       const dt = (now - last) / 1000; last = now;
       sc.frame(dt, holding.current);
@@ -69,11 +87,11 @@ export default function Collab() {
       const st = sc.st, label = st.done ? "Connected" : p > 0.85 ? "Almost there" : p > 0.02 ? "Syncing minds" : "Ready when you are";
       if (label !== lastS.current && stat.current) { lastS.current = label; stat.current.textContent = label; }
       const T = st.t, amp = 0.16 + 0.84 * p;
-      if ((fr = (fr + 1) % 3) === 0) for (let i = 0; i < 40; i++) { const el = bars.current[i]; if (!el) continue; const k = i % 20, env = Math.sin((k / 19) * Math.PI) * 0.8 + 0.2; el.style.transform = `scaleY(${(0.10 + amp * env * (0.5 + 0.5 * Math.sin(T * (3 + p * 6) + i * 0.8)) * (0.6 + 0.4 * Math.sin(T * 1.7 + i * 2.1))).toFixed(3)})`; }
+      if ((fr = (fr + 1) % 3) === 0 && !IS_MOBILE) for (let i = 0; i < 40; i++) { const el = bars.current[i]; if (!el) continue; const k = i % 20, env = Math.sin((k / 19) * Math.PI) * 0.8 + 0.2; el.style.transform = `scaleY(${(0.10 + amp * env * (0.5 + 0.5 * Math.sin(T * (3 + p * 6) + i * 0.8)) * (0.6 + 0.4 * Math.sin(T * 1.7 + i * 2.1))).toFixed(3)})`; }
       if (crd.current && fr === 0) { const s = `X ${(st.mouse[0] >= 0 ? "+" : "") + st.mouse[0].toFixed(2)}  Y ${(st.mouse[1] >= 0 ? "+" : "") + st.mouse[1].toFixed(2)}`; if (s !== lastC.current) { lastC.current = s; crd.current.textContent = s; } }
     };
     raf = requestAnimationFrame(loop);
-    return () => { alive = false; holdStop(true); cancelAnimationFrame(raf); io.disconnect(); pre.disconnect(); ro && ro.disconnect(); };
+    return () => { alive = false; clearTimeout(wt); window.cancelIdleCallback ? window.cancelIdleCallback(it) : clearTimeout(it); holdStop(true); cancelAnimationFrame(raf); io.disconnect(); pre.disconnect(); ro && ro.disconnect(); };
   }, []);
 
   const down = (e) => {
