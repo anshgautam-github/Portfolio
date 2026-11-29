@@ -27,7 +27,10 @@ export default function Dive() {
   useEffect(() => {
     const el = root.current;
     const stop = initDive(el);
-    let fx = null, clone = null, orig = null, tries = 0, timer = 0;
+    let fx = null, clone = null, orig = null, tries = 0, timer = 0, runOn = false;
+    // the About card's live canvas only runs once the card is big enough to be seen (dive.js says when): while it is a speck inside the eye it would just burn GPU
+    const onRun = (e) => { runOn = !!e.detail.on; if (fx && fx.hold) fx.hold(!runOn); };
+    el.addEventListener("dv-about-run", onRun);
     // The About section (FreefallStory) lives in the eye now: take a copy of the real section, hide the one below it, and let the dive scroll it.
     const adopt = () => {
       orig = document.getElementById("fs-about");
@@ -40,11 +43,13 @@ export default function Dive() {
       host.appendChild(clone);
       orig.style.display = "none";
       fx = mountAboutFx(clone, { maxPx: 3.2e6 });
+      if (fx.hold) fx.hold(!runOn);
       el.dispatchEvent(new CustomEvent("dv-about-ready"));
       window.dispatchEvent(new Event("resize"));            // the story below re-measures now that the About block has left it
     };
     adopt();
     return () => {
+      el.removeEventListener("dv-about-run", onRun);
       clearTimeout(timer);
       try { fx && fx(); } catch (e) { /* ignore */ }
       if (clone) clone.remove();

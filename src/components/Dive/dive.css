@@ -286,3 +286,15 @@
 .dv-card-in { will-change: auto; backface-visibility: visible; }
 .dv-night::after { mix-blend-mode: normal; opacity: 0.06; }
 .dv.dv-dark .dv-grid, .dv.dv-dark .dv-bg, .dv.dv-dark .dv-stage::before, .dv.dv-dark .dv-grain { visibility: hidden; }
+
+
+/* =====================================================================
+   ZOOM PASS: while the camera falls into the eye, every frame repaints the svg at 5-18x. So the less there is to paint (and to hold), the steadier it stays.
+   dv-deep (set at 45% of the dive): the head already fills the screen, so the pale-day layers behind it (grid, wash, canvas, grain) and every part of the character
+   that is by now far off screen (tuft, brows, cheeks, the right eye) are not drawn. Reversible: scrolling back up restores them before they come into view.
+   dv-about-on (40%): the About card inside the eye only animates once it is big enough to be seen.
+   ===================================================================== */
+.dv.dv-deep .dv-grid, .dv.dv-deep .dv-bg, .dv.dv-deep .dv-stage::before, .dv.dv-deep .dv-grain { visibility: hidden; }
+.dv.dv-deep .dv-tuft, .dv.dv-deep .dv-brow, .dv.dv-deep .dv-blush, .dv.dv-deep .dv-freckles, .dv.dv-deep .dv-glint,
+.dv.dv-deep [data-dv-pupil], .dv.dv-deep [clip-path="url(#dv-eyeR)"], .dv.dv-deep ellipse[cx="320"] { display: none; }
+.dv:not(.dv-about-on) .dv-fs *, .dv:not(.dv-about-on) .dv-fs *::before, .dv:not(.dv-about-on) .dv-fs *::after { animation-play-state: paused !important; }

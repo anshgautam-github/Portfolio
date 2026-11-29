@@ -22,6 +22,7 @@ export function mountAboutFx(host, opts = {}) {
   let W = 0, H = 0, dpr = 1, N = 0;
   let x, y, ox, oy, vx, vy, age, life, hue;
   let px = 0, py = 0, tx = 0, ty = 0, power = 0.45, lastMove = -1e9, inside = false;
+  let held = false, vis = false;   // held: the owner asked for no drawing (e.g. the card is still tiny inside the eye)
   let boost = 0, lastDraw = 0, lastSy = window.scrollY, lastT = 0, running = false, raf = 0, frame = 0, spotX = -1, spotY = -1;
   const ripples = [];
   const R = () => Math.max(130, Math.min(W, 1400) * 0.13);
@@ -137,7 +138,7 @@ export function mountAboutFx(host, opts = {}) {
     }
     raf = requestAnimationFrame(loop);
   };
-  const start = () => { if (running || reduce) return; running = true; lastT = 0; raf = requestAnimationFrame(loop); };
+  const start = () => { if (running || reduce || held) return; running = true; lastT = 0; raf = requestAnimationFrame(loop); };
   const stop = () => { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; };
 
   const onMove = (e) => {
@@ -154,7 +155,7 @@ export function mountAboutFx(host, opts = {}) {
   };
   window.addEventListener("pointermove", onMove, { passive: true });
   host.addEventListener("pointerdown", onDown, { passive: true });
-  const io = new IntersectionObserver(([en]) => (en.isIntersecting ? start() : stop()), { rootMargin: "200px" });
+  const io = new IntersectionObserver(([en]) => { vis = en.isIntersecting; if (vis) start(); else stop(); }, { rootMargin: "200px" });
   io.observe(host);
   const ro = new ResizeObserver(() => { const wasRunning = running; stop(); setup(); if (wasRunning) start(); });
   ro.observe(host);
@@ -162,10 +163,12 @@ export function mountAboutFx(host, opts = {}) {
   document.addEventListener("visibilitychange", onVis);
   setup();
 
-  return () => {
+  const destroy = () => {
     stop(); io.disconnect(); ro.disconnect();
     window.removeEventListener("pointermove", onMove);
     host.removeEventListener("pointerdown", onDown);
     document.removeEventListener("visibilitychange", onVis);
   };
+  destroy.hold = (h) => { held = !!h; if (held) stop(); else if (vis && !document.hidden) start(); };
+  return destroy;
 }

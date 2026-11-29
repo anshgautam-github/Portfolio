@@ -488,3 +488,11 @@ html.is-mobile .tk-gwin { border-radius: 0 !important; }
 /* the hand-off is held by CSS sticky on every device: the tall wrapper (height set in Toolkit.jsx) is the scroll distance, the section sticks inside it */
 .tk-wrap { position: relative; }
 .tk-sec { position: sticky; top: 0; }
+
+
+/* GPU memory: the light sweep is a conic gradient, so only its centre and the angles matter, not its size. It only has to cover the screen's corners while it turns:
+   a square whose half-side is the screen's half-diagonal (+4%) does, at ~60% of the pixels of the old 200% x 200% box. Same picture. */
+.tk-light-sweep { top: 50%; left: 50%; width: 145vmax; height: 145vmax; margin: -72.5vmax 0 0 -72.5vmax; }
+@supports (width: hypot(1px, 1px)) {
+  .tk-light-sweep { --sw: calc(hypot(100vw, 100vh) * 1.04); width: var(--sw); height: var(--sw); margin: calc(var(--sw) / -2) 0 0 calc(var(--sw) / -2); }
+}

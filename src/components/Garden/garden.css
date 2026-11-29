@@ -648,3 +648,16 @@ html.is-mobile .gd-snd { box-shadow: none; }
   -webkit-mask-image: radial-gradient(circle 91.9vmax at 50% 50%, #000 0, rgba(0, 0, 0, 0.55) 18%, transparent 52%);
   mask-image: radial-gradient(circle 91.9vmax at 50% 50%, #000 0, rgba(0, 0, 0, 0.55) 18%, transparent 52%);
 }
+
+
+/* =====================================================================================================================================
+   GPU MEMORY PASS (same picture, fewer / smaller surfaces)
+   - rays: now a small canvas (Scenery.jsx), so the conic gradient + radial mask that made a ~25 MB layer are not used
+   - the daytime sky sat fully covered under the night sky: it is not painted at all
+   - the lighthouse beams used mix-blend-mode: screen, which isolates the whole sea SVG as a blend surface; on this dark sky normal blending is identical
+   - the pointer label's backdrop-filter made the whole scene a backdrop surface while the cursor moved; the pill is already 55% opaque navy on navy
+   ===================================================================================================================================== */
+.gd-rays { background: none; -webkit-mask-image: none; mask-image: none; }
+.gd[data-night="1"] .gd-sky--day { display: none; }
+.ss-beam { mix-blend-mode: normal; }
+.gd-can span { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }

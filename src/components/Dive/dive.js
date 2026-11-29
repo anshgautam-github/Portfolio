@@ -122,7 +122,7 @@ export default function initDive(root) {
   const entry = { v: reduce ? 1 : 0, played: reduce };
   const look = { tx: 0, ty: 0, x: 0, y: 0, lastMove: -9 };
   const tilt = { tx: 0, ty: 0, x: 0, y: 0 };
-  let nightOn = false;
+  let nightOn = false, deepOn = false, aboutOn = false;
   let inView = false, ended = false, lastBlink = 2.2;
 
   const draw = (p, time) => {
@@ -167,6 +167,12 @@ export default function initDive(root) {
     hero.style.transform = `translate3d(0,${(-lift * (H + 80)).toFixed(1)}px,0)`;
     hero.style.visibility = lift >= 1 ? "hidden" : "visible";
     note.style.opacity = (1 - seg(p, 0, 0.04)).toFixed(3);
+
+    // deep in the zoom the head fills the screen: everything that only lives around the character is hidden (see dive.css), and the About card's canvas wakes up
+    const deep = p >= 0.45;
+    if (deep !== deepOn) { deepOn = deep; root.classList.toggle("dv-deep", deep); }
+    const aboutRun = p >= 0.4;
+    if (aboutRun !== aboutOn) { aboutOn = aboutRun; root.classList.toggle("dv-about-on", aboutOn); root.dispatchEvent(new CustomEvent("dv-about-run", { detail: { on: aboutOn } })); }
 
     // the night behind the eye
     const showNight = p >= pCover;

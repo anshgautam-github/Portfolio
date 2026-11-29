@@ -5,6 +5,7 @@
   data-night on the section, so toggling it cross-fades everything.
 */
 
+import { useEffect, useRef } from "react";
 import { Seaside } from "./Seaside.jsx";
 import "./seaside.css";
 
@@ -131,12 +132,31 @@ const BEES = [
   { x: "66%", y: "72%", ax: 4, ay: 6, t: 11, d: -6 },
 ];
 
+/* The light rays used to be a 100vmax CSS conic gradient with a radial mask and an endless opacity pulse: a ~25 MB layer plus a mask surface at 2x.
+   Same rays, painted once into a small canvas (mask baked in), so the pulse only fades a 4 MB texture. */
+function paintRays(cv) {
+  const S = cv.width, c = S / 2, ctx = cv.getContext("2d");
+  if (!ctx) return;
+  ctx.clearRect(0, 0, S, S);
+  ctx.fillStyle = "rgba(255,244,205,.2)";
+  const D = Math.PI / 180;
+  for (let a = 0; a < 360; a += 11) {                       // repeating-conic-gradient(from 0deg, rays 0-3deg, gap to 11deg); css 0deg = up
+    ctx.beginPath(); ctx.moveTo(c, c); ctx.arc(c, c, S, (a - 90) * D, (a + 3 - 90) * D); ctx.closePath(); ctx.fill();
+  }
+  const R = S * 0.919;                                       // the old mask: circle 91.9vmax, opaque -> .55 at 18% -> clear at 52%
+  const g = ctx.createRadialGradient(c, c, 0, c, c, R);
+  g.addColorStop(0, "rgba(0,0,0,1)"); g.addColorStop(0.18, "rgba(0,0,0,.55)"); g.addColorStop(0.52, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.globalCompositeOperation = "destination-in"; ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+}
+
 export function World() {
+  const rays = useRef(null);
+  useEffect(() => { if (rays.current) paintRays(rays.current); }, []);
   return (
     <div className="gd-world" aria-hidden="true">
       <div className="gd-sky gd-sky--day" />
       <div className="gd-sky gd-sky--night" />
-      <div className="gd-rays" />
+      <canvas ref={rays} className="gd-rays" width="1024" height="1024" />
 
       {/* stars (night) */}
       <svg className="gd-stars" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid slice">
