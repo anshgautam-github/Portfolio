@@ -450,7 +450,7 @@ html.is-mobile .tk-scan {
 }
 
 /* the scene that rises over the stage is opaque: once it has fully arrived the stage underneath is not drawn at all (set by Toolkit.jsx) */
-.tk-sec[data-covered="1"] .tk-bg { visibility: hidden; }
+/* (the stage used to be visibility:hidden once covered: that freed its painted tiles, so scrolling back up flashed it un-painted. It stays painted, with its animations paused.) */
 
 
 /* =====================================================================================================
@@ -466,8 +466,7 @@ html.is-mobile .tk-sec { height: 100vh; height: 100lvh; }
 
 
 /* phones: the pinned hand-off is held by sticky (see Toolkit.jsx), so the scene never jitters against the scroll */
-html.is-mobile .tk-wrap { position: relative; }
-html.is-mobile .tk-sec { position: sticky; top: 0; }
+
 
 /* =====================================================================================================================================
    Phones: the climb of the "Let's grow" scene is compositor-only
@@ -485,3 +484,7 @@ html.is-mobile .tk-gwin { border-radius: 0 !important; }
   background: radial-gradient(ellipse 58% 100% at 50% 100%, rgba(150,102,215,.55) 0%, rgba(238,111,78,.40) 34%, rgba(238,111,78,.12) 58%, transparent 74%); }
 /* while the scene climbs, nothing behind it animates (on every device; phones already did this) */
 .tk-sec[data-rising="1"] .tk-bg, .tk-sec[data-rising="1"] .tk-bg *, .tk-sec[data-rising="1"] .tk-dawn { animation-play-state: paused !important; }
+
+/* the hand-off is held by CSS sticky on every device: the tall wrapper (height set in Toolkit.jsx) is the scroll distance, the section sticks inside it */
+.tk-wrap { position: relative; }
+.tk-sec { position: sticky; top: 0; }

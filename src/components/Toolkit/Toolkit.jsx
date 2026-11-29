@@ -41,7 +41,7 @@ export default function Toolkit() {
     let ctx;
     let lastW = window.innerWidth;
     let covered = false, rising = false;
-    let peLast = "";
+    let peLast = "", liveWant = false, liveT = 0;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const build = () => {
@@ -53,20 +53,20 @@ export default function Toolkit() {
         // position:fixed from JS, which on a touch device trails the native scroll by a frame (the section visibly jitters / flips while you swipe);
         // sticky is handled by the compositor, so the held scene never moves. The timeline is still scrubbed by the same scroll distance.
         const dist = T * H * PER;
-        if (wrap.current) wrap.current.style.height = IS_MOBILE && !reduce ? `${H + dist}px` : "";
+        if (wrap.current) wrap.current.style.height = !reduce ? `${H + dist}px` : "";
         const tl = gsap.timeline({
           defaults: { ease: "power3.inOut" },
           scrollTrigger: reduce
             ? undefined
             : {
-                trigger: IS_MOBILE ? wrap.current : root.current,
+                trigger: wrap.current,
                 start: "top top",
                 end: () => "+=" + T * H * PER,
-                pin: !IS_MOBILE,
+                pin: false,   // held by CSS sticky on every device (see toolkit.css): a JS pin flips the section to position:fixed a frame late under smooth scrolling = flicker at both ends of the hold
                 scrub: IS_MOBILE ? true : 0.2,   // Lenis already eases the wheel; a long scrub on top made the hand-off trail the scroll
-                anticipatePin: IS_MOBILE ? 0 : 1,
                 onUpdate: (self) => {
-                  if (gctl.current) gctl.current.live(self.progress > (RISE + RISE_DUR * 0.92) / T);   // the loops wake once the scene has arrived, not halfway up the climb: the climb itself only moves layers
+                  liveWant = self.progress > (RISE + RISE_DUR * 0.92) / T;   // the loops wake once the scene has arrived, not halfway up the climb: the climb itself only moves layers
+                  clearTimeout(liveT); liveT = setTimeout(() => { if (gctl.current) gctl.current.live(liveWant); }, 180);   // ...and only after scrolling has settled
                   const pe = self.progress > 0.97 ? "auto" : "none";
                   if (gwin.current && pe !== peLast) { peLast = pe; gwin.current.style.pointerEvents = pe; }
                   // once the scene has fully arrived the dark stage behind it is hidden: nothing under it is painted or composited any more
@@ -151,7 +151,7 @@ export default function Toolkit() {
     /* the build reads only the section's own box (h-screen), which fonts cannot change, so there is no rebuild on fonts.ready: it used to
        tear down and recreate the pinned timeline a second time at load. App.jsx already refreshes ScrollTrigger once fonts are in. */
     return () => {
-      clearTimeout(t);
+      clearTimeout(t); clearTimeout(liveT);
       window.removeEventListener("resize", onResize);
       ctx.revert();
       if (wrap.current) wrap.current.style.height = "";
