@@ -999,3 +999,25 @@ html:not(.is-safari) .fs .screen { backface-visibility: hidden; contain: layout 
 .fs .screen:not(.is-act):not(.is-next) .screen-beam { display: none; }
 .fs .screen:not(.is-act) .sb-gw,
 .fs .screen:not(.is-act) .sb-spot { will-change: auto; }
+
+
+/* =====================================================================================================
+   LEAN CARDS: the real cause of the card flicker (GPU memory, not paint speed)
+   Frames of one card captured seconds apart, with no scrolling, show it blank, then only its top band (hard edge on a tile boundary), then without
+   its logo, then without its paragraph: Chrome is evicting the card's tiles and re-rastering them again and again. That happens when the page asks for
+   more GPU memory than the tile budget allows, and it did: every card was ~30 composited layers (~100 MB at 2x). The cause is structural. Anything that
+   is animated (the three drifting blobs, 16 embers, the rotating edge beam, the pointer glow, the dot-grid window) becomes its own layer, and Chrome
+   also promotes every element painted above it that overlaps (the title, the copy, the chips, the scrim...). So one animated blob behind a card turned
+   the whole card into dozens of separate textures, several of them card-sized, each with its own mask or blend.
+   Now the card's backdrop is static (same colours: the blobs sit where they drift to, the glow is a gradient painted in the card's own layer) and nothing
+   animated sits beneath the content, so the card is a handful of layers: its own, the giant word, the disc, the ring. Kept alive: the logo orbit and
+   the ring's scroll rotation (both above the content, tiny). Removed: the drifting blobs, embers, edge beam, pointer glow + dot grid and the glare blend.
+   ===================================================================================================== */
+.fs .screen .sb-mesh { animation: none !important; will-change: auto !important; }
+.fs .screen .sb-sparks, .fs .screen .screen-beam, .fs .screen .sb-gw, .fs .screen .sb-spot { display: none !important; }
+.fs .screen .bar-count .live { animation: none !important; }
+/* the pointer glow's static replacement: one gradient in the card's own backdrop, no layer of its own */
+.fs .screen-bg { background: radial-gradient(circle 440px at 50% 40%, color-mix(in srgb, var(--c) 18%, transparent), transparent 70%) no-repeat; }
+/* no promoted layers for the (now static) parallax targets, and no blend pass over the logo disc */
+.fs .screen-title, .fs .disc, .fs .logo-plate { will-change: auto; translate: none; }
+.fs .disc-face--logo::after { mix-blend-mode: normal; background: radial-gradient(circle at 50% 32%, rgba(255,255,255,.14), transparent 46%); }

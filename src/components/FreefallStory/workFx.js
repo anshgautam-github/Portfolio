@@ -6,10 +6,14 @@
    Only cards that are actually shown are touched, every layout read happens before the writes (no layout thrash), unchanged values
    are not rewritten, and the idle ghost drift runs at ~30fps (it moves a few px a second). Runs only while the stage is on screen.
    Returns destroy(). */
+const LEAN = true;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export function mountWorkFx(stage) {
   if (!stage) return () => {};
+  // Switched off: the pointer glow, dot grid and parallax were each a separate GPU layer per card, which is what exhausted Chrome's tile budget and made the
+  // cards flicker (see "LEAN CARDS" in freefallStory.css). The cards no longer have those layers, so there is nothing for this loop to move.
+  if (LEAN) return () => {};
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
   const narrow = window.matchMedia("(max-width: 760px)");   // phones: the depth shifts are off in the stylesheet, so are not written here
   // phones / touch-only devices have no pointer and nothing here is visible there (glow layer hidden, depth off): do not run a frame loop,
