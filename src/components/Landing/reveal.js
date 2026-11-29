@@ -54,8 +54,8 @@ export function mountReveal(root, content = revealContent, { scrollLength = 3.75
   if (STICKY) { root.classList.add("rv-sticky"); root.style.setProperty("--rv-len", String(+(scrollLength * END).toFixed(4))); }
   root.innerHTML = `<div class="rv-stage" data-stage>
     <div class="rv-art" aria-hidden="true">
-      <canvas class="rv-fx"></canvas><i class="rv-neb n1"></i><i class="rv-neb n2"></i><i class="rv-neb n3"></i><i class="rv-spot"></i>
-      <i class="rv-orb o1"></i><i class="rv-orb o2"></i><i class="rv-orb o3"></i>
+      <canvas class="rv-fx"></canvas><canvas class="rv-neb n1" width="128" height="96" data-glow="70,95,235,.20,72"></canvas><canvas class="rv-neb n2" width="128" height="96" data-glow="125,85,235,.17,72"></canvas><canvas class="rv-neb n3" width="128" height="96" data-glow="50,175,235,.10,72"></canvas><canvas class="rv-spot" width="96" height="96" data-glow="130,160,255,.09,100"></canvas>
+      <canvas class="rv-orb o1" width="128" height="128" data-glow="255,255,255,.05,72"></canvas><canvas class="rv-orb o2" width="128" height="128" data-glow="255,255,255,.06,70"></canvas><canvas class="rv-orb o3" width="128" height="128" data-glow="255,255,255,.04,70"></canvas>
       <i class="rv-rays"></i><i class="rv-gridx"></i>
       <svg class="rv-ringsvg rv-plsvg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" focusable="false">
         <defs><pattern id="rvPlus" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M32 27v10M27 32h10" stroke="rgba(63,114,238,.28)" stroke-width="1.2" fill="none"/></pattern></defs>
@@ -94,6 +94,17 @@ export function mountReveal(root, content = revealContent, { scrollLength = 3.75
     </svg>
 </div>
   `;
+
+  /* The soft glows (3 nebulae, 3 orbs, the pointer light) were full-size CSS gradients: ~35 MB of layers at 2x for something that is just a smooth falloff.
+     Same ellipse, same colours and stops, painted once into a tiny canvas that the compositor scales up (a smooth gradient survives that unchanged). */
+  root.querySelectorAll("canvas[data-glow]").forEach((cv) => {
+    const [r, g, b, a, stop] = cv.dataset.glow.split(","), c2 = cv.getContext("2d");
+    if (!c2) return;
+    c2.translate(cv.width / 2, cv.height / 2); c2.scale(cv.width / 2, cv.height / 2);
+    const gr = c2.createRadialGradient(0, 0, 0, 0, 0, 1);
+    gr.addColorStop(0, `rgba(${r},${g},${b},${a})`); gr.addColorStop(+stop / 100, `rgba(${r},${g},${b},0)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    c2.fillStyle = gr; c2.fillRect(-1, -1, 2, 2);
+  });
 
   const $ = (s) => root.querySelector(s);
   const stage = $("[data-stage]");

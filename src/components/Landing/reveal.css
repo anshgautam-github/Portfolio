@@ -433,3 +433,11 @@ html.is-mobile.is-scrolling .rv-art .rv-neb, html.is-mobile.is-scrolling .rv-ani
   /* static artwork never needs its own animated layer now that the rings do not turn */
   .rv-animsvg { will-change: auto; transform: none; }
 }
+
+
+/* =====================================================================
+   GPU MEMORY PASS: the soft glows are small canvases now (reveal.js paints them), scaled up by the compositor.
+   Position, size, animation and colours are the same as before; only the backing texture is ~1% of the size.
+   ===================================================================== */
+.rv-art > canvas.rv-orb { position: absolute; display: block; }
+.rv-art canvas.rv-neb, .rv-art canvas.rv-orb, .rv-art canvas.rv-spot { background: none !important; }
