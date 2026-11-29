@@ -422,7 +422,7 @@ export function mountFreefallStory(root, { base, mode }) {
   }));
 
   const screens = $$('.screen').map((el) => ({
-    el, title: $('.screen-title span', el), ring: $('.disc-ring', el), dim: $('.screen-dim', el), disc: $('.disc', el), meta: $('.screen-meta', el), vis: true, p: -1, on: false, tf: '', tt: '', rt: '', dv: -1,
+    el, title: $('.screen-title span', el), ring: $('.disc-ring', el), dim: $('.screen-dim', el), disc: $('.disc', el), meta: $('.screen-meta', el), vis: true, p: -1, on: false, pre: false, nx: false, tf: '', tt: '', rt: '', dv: -1,
   }));
   const workStageEl = $('.work-stage');
   const flatMQ = window.matchMedia('(max-width: 760px)');
@@ -856,11 +856,25 @@ export function mountFreefallStory(root, { base, mode }) {
       const d = k - i;
       // a card further back than ~1.75 steps is fully dimmed (see `dim` below) and black on black: not drawing it frees its whole GPU layer tree.
       // (It used to stay alive until 2.4, so three or four 3D cards with ~30 layers each were on the GPU at once and Chrome started dropping tiles.)
-      if (d < -1 || d > (flat ? 1.05 : 1.75)) {
+      // PRE-WARM: a card used to stay visibility:hidden until it began to slide in, so Chrome had no raster for it and had to draw its ~30 layers (masks, blurs, glows)
+      // WHILE it moved. On a fast scroll the tiles were not ready and the card's lower half showed as undrawn (#050505) tiles: the card "flicker".
+      // Now the next card is made visible one step early at ~1% opacity, in place, so its tiles are rastered before it is needed. It takes no clicks.
+      // Cards behind the current one are dropped a little sooner (dim reaches black at 1.45) so there are never more than three alive.
+      if (d < -1.5 || d > (flat ? 1.05 : 1.45)) {
         if (sc.vis) { sc.el.style.visibility = 'hidden'; sc.vis = false; }
+        if (sc.pre) { sc.pre = false; sc.el.style.opacity = ''; sc.el.style.pointerEvents = ''; }
+        if (sc.nx) { sc.nx = false; sc.el.classList.remove('is-next'); }
         return;
       }
       if (!sc.vis) { sc.el.style.visibility = 'visible'; sc.vis = true; }
+      const nx = d < 0;
+      if (nx !== sc.nx) { sc.nx = nx; sc.el.classList.toggle('is-next', nx); }   // decor layers (glow, embers, beam) are built with the pre-warm, not at mid-slide
+      if (d < -1) {
+        if (!sc.pre) { sc.pre = true; sc.el.style.opacity = '0.01'; sc.el.style.pointerEvents = 'none'; }
+        if (sc.tf !== 'translate3d(0,0,0)') { sc.tf = 'translate3d(0,0,0)'; sc.el.style.transform = sc.tf; }
+        return;
+      }
+      if (sc.pre) { sc.pre = false; sc.el.style.opacity = ''; sc.el.style.pointerEvents = ''; }
       let tf, dim;
       if (flat) {
         if (d < 0) { const e = easeOut(d + 1); tf = `translate3d(0,${f1((1 - e) * 125)}%,0)`; dim = 0; }
@@ -874,7 +888,7 @@ export function mountFreefallStory(root, { base, mode }) {
         } else {
           const r = d;
           tz = -r * 420; ty = -r * 6; rz = -r * 2.6 * side; rx = r * 5;
-          dim = Math.min(r * 0.6, 1);   // same slope as before up to r = 1.4, then carries on to fully black at r = 1.67 so the card can be dropped
+          dim = Math.min(r * 0.69, 1);   // same slope as before up to r = 1.4, then carries on to fully black at r = 1.67 so the card can be dropped
         }
         tf = `translate3d(0,${f2(ty)}%,${f1(tz)}px) rotateX(${f2(rx)}deg) rotateZ(${f2(rz)}deg)`;
       }

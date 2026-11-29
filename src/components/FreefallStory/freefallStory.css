@@ -748,7 +748,7 @@ html.is-mobile .fs .stage-inner.is-shake { animation: none; }
 /* the sweeping beam is one big rotating layer (a square the size of the card's diagonal). Four of those at 130vmax blew the GPU tile
    budget, so cards were drawn with missing tiles (you could see the card behind) and flickered. Now: sized to the card diagonal, and only
    the active card runs it (engine.js toggles .is-act). */
-.fs .screen:not(.is-act) .screen-beam::before { display: none; }
+.fs .screen:not(.is-act):not(.is-next) .screen-beam::before { display: none; }
 .fs .screen-beam::before { content: ""; position: absolute; left: 50%; top: 50%; width: 130vmax; height: 130vmax; width: hypot(94vw, 76vh); height: hypot(94vw, 76vh); translate: -50% -50%; will-change: transform;
   background: conic-gradient(from 0deg, transparent 0 70%, color-mix(in srgb, var(--c) 90%, #fff) 86%, transparent 100%);
   animation: sbBeam 7s linear infinite; }
@@ -995,7 +995,7 @@ html:not(.is-safari) .fs .screen { backface-visibility: hidden; contain: layout 
    Only the card in focus keeps its live decoration; the others (dimmed, receding behind it) lose those layers entirely. Nothing visible changes:
    embers and the beam fade / sweep in when a card takes focus, and the glow layers are static soft gradients on dimmed cards.
    ===================================================================================================== */
-.fs .screen:not(.is-act) .sb-sparks,
-.fs .screen:not(.is-act) .screen-beam { display: none; }
+.fs .screen:not(.is-act):not(.is-next) .sb-sparks,
+.fs .screen:not(.is-act):not(.is-next) .screen-beam { display: none; }
 .fs .screen:not(.is-act) .sb-gw,
 .fs .screen:not(.is-act) .sb-spot { will-change: auto; }

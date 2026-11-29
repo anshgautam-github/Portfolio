@@ -416,7 +416,7 @@
   overflow: hidden;
   pointer-events: none;
   will-change: transform, opacity;
-  background: #bcd8f2;
+  background: #090d22;   /* night navy: a tile that is not painted yet is dark, never a flash of light blue */
 }
 
 /* Reduced Motion & Mobile Optimization */

@@ -215,11 +215,14 @@ export default function Garden({ embedded = false, ctl = null }) {
           ...opts,
         });
 
+      // the headline and intro line stay hidden until the scene has arrived; they used to be visible while it climbed and then snap hidden and fade in (a flicker)
+      const riseEls = root.current.querySelectorAll("[data-rise]");
+      if (!reduce) gsap.set(riseEls, { y: 38, autoAlpha: 0 });
       const intro = () => {
         // on a phone the sprouting waits until the scrolling has stopped (21 SVG plants re-drawn every frame is what made the rise stutter)
         whenIdle(() => PLANTS.forEach((_, i) => grow(i, START, { duration: reduce ? 0 : 1.9, ease: "power3.out", delay: reduce ? 0 : 0.15 + Math.random() * 0.7 })));
         if (!reduce) {
-          gsap.from(root.current.querySelectorAll("[data-rise]"), { y: 38, autoAlpha: 0, duration: 1.1, ease: "power3.out", stagger: 0.12 });
+          gsap.to(riseEls, { y: 0, autoAlpha: 1, duration: 1.1, ease: "power3.out", stagger: 0.12 });
         }
       };
       if (embedded) {

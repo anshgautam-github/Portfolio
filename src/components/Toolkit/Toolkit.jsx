@@ -107,23 +107,26 @@ export default function Toolkit() {
           const rx = (W * 0.62 * kq).toFixed(1), ry = (H * 0.2 * kq).toFixed(1);
           r.style.borderRadius = kq === 0 ? "0" : `${rx}px ${rx}px 0 0 / ${ry}px ${ry}px 0 0`;
         };
-        gsap.set(r, { y: H * 1.04, force3D: true });
+        // PRE-PAINT. The scene is ~1,100 nodes (900 of them SVG) in one layer. Starting off-screen, the browser only paints its tiles as they slide in, and
+        // a tile that is not ready yet shows the layer's background (the light-blue / dark patches seen mid-climb). So during the pinned lead-in the scene
+        // sits ON screen at ~2% opacity (invisible, but drawn, so every tile gets painted), and right before the climb it hops below the fold at full opacity.
+        gsap.set(r, { y: 0, opacity: 0.02, force3D: true });
         gsap.set(g, { width: "100%", height: "100%" });
-        gsap.set(inner.current, { scale: IS_MOBILE ? 1 : 1.1, transformOrigin: "50% 100%", force3D: true });
+        gsap.set(inner.current, { scale: 1, force3D: true });   // no zoom-settle: a changing scale makes the browser re-paint the whole scene at the end of the climb
         shape();
 
+        tl.fromTo(r, { y: 0, opacity: 0.02 }, { y: H * 1.04, opacity: 1, ease: "none", duration: 0.001, immediateRender: false }, RISE - 0.002);
         tl.to(r, { y: 0, ease: "power3.inOut", duration: RISE_DUR }, RISE);
         tl.to(st, { k: 0, ease: "power2.inOut", duration: RISE_DUR * 0.9, onUpdate: shape }, RISE);                 // the hill flattens a little before it arrives
         tl.fromTo(st, { glow: 0 }, { glow: 1, ease: "power1.out", duration: RISE_DUR * 0.3, onUpdate: shape, immediateRender: false }, RISE);
         tl.to(st, { glow: 0, ease: "power1.in", duration: RISE_DUR * 0.4, onUpdate: shape }, RISE + RISE_DUR * 0.6);    // the glow along the crest fades as it arrives
-        tl.to(inner.current, { scale: 1, ease: "power2.out", duration: RISE_DUR }, RISE);                            // the scene settles from a slight zoom
 
         // the stage recedes behind it
         tl.to(bg.current, IS_MOBILE ? { opacity: 0.35, ease: "power2.inOut", duration: RISE_DUR } : { yPercent: -4, scale: 0.97, opacity: 0.35, ease: "power2.inOut", duration: RISE_DUR }, RISE);
         tl.to(word.current, { y: -H * 0.14, scale: 0.94, opacity: 0, ease: "power2.in", duration: RISE_DUR * 0.7 }, RISE);
         tl.to(dawn.current, { opacity: 0, ease: "power1.in", duration: RISE_DUR * 0.6 }, RISE + RISE_DUR * 0.4);
 
-        tl.call(() => gctl.current && gctl.current.intro(), null, RISE + RISE_DUR * 0.45);
+        tl.call(() => gctl.current && gctl.current.intro(), null, RISE + RISE_DUR * 0.8);   // the headline arrives as the scene settles
 
         tl.set({}, {}, T);
         if (reduce) tl.progress(1);
