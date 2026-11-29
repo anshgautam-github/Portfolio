@@ -73,7 +73,9 @@
 .hz-prog em { font: 600 clamp(11px, .9vw, 13px)/1 var(--hz-mono); font-style: normal; letter-spacing: .12em; margin-left: 0.4em; }
 
 /* lime -> dark, so the star bloom that follows starts on the same ink */
-.hz-out { position: relative; height: clamp(120px, 26vh, 280px); background: var(--hz-lime); overflow: hidden; }
+/* (outro band switched off: nothing that needs the star-bloom ink follows Horizon any more, and the empty black strip read as a gap before the pendulum;
+   restore with height: clamp(120px, 26vh, 280px)) */
+.hz-out { position: relative; height: 0; background: var(--hz-lime); overflow: hidden; }
 .hz-out::before { content: ""; position: absolute; left: -12%; right: -12%; bottom: 0; height: 200%; background: var(--hz-ink); border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
 
 @media (max-width: 860px) {

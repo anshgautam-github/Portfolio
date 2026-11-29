@@ -17,6 +17,7 @@ export default function Collab() {
   const ptr = useRef(null);
   const api = useRef(null);
   const [done, setDone] = useState(false);
+  const [shakes, setShakes] = useState(0);   // successful handshakes this visit: starts at 0, +1 every time the hands lock
 
   useEffect(() => {
     const canvas = cv.current;
@@ -28,7 +29,7 @@ export default function Collab() {
       sc = createScene(glc.current, canvas);
       api.current = sc;
       sc.resize();
-      sc.st.onDone = () => { setDone(true); clasp(); try { navigator.vibrate && navigator.vibrate([40, 30, 60, 30, 110, 40, 30]); } catch (e) { /* ignore */ } };
+      sc.st.onDone = () => { setDone(true); setShakes((n) => n + 1); clasp(); try { navigator.vibrate && navigator.vibrate([40, 30, 60, 30, 110, 40, 30]); } catch (e) { /* ignore */ } };
       sc.st.onReset = () => setDone(false);
       ro = new ResizeObserver(() => sc.resize());
       ro.observe(canvas);
@@ -104,7 +105,7 @@ export default function Collab() {
           <div className="cb-ruler"><span ref={tick} className="cb-tick" /></div>
           <div className="cb-sync">SYNC <b ref={num}>000</b>%</div>
         </div>
-        <div className="cb-chip cb-chip--r"><em>1</em>&nbsp;HANDSHAKE</div>
+        <div className="cb-chip cb-chip--r" aria-live="polite"><em key={shakes} className={shakes ? "cb-bump" : ""}>{shakes}</em>&nbsp;{shakes === 1 ? "HANDSHAKE" : "HANDSHAKES"}</div>
       </div>
 
       <h2 className="cb-title" aria-hidden="true"><span>Two minds,</span><span>one <em>handshake.</em></span></h2>

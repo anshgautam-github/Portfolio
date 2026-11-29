@@ -1,0 +1,177 @@
+/* <Pendulum /> - two worlds split by a swinging rope; the "Try it for" bar re-colours them (themes.js).
+   All sizes follow --fs (set in JS from the viewport). The colours are registered properties so a theme change glides instead of snapping. */
+@property --pd-l1 { syntax: "<color>"; inherits: true; initial-value: #000; }
+@property --pd-l2 { syntax: "<color>"; inherits: true; initial-value: #000; }
+@property --pd-l3 { syntax: "<color>"; inherits: true; initial-value: #000; }
+@property --pd-lt { syntax: "<color>"; inherits: true; initial-value: #000; }
+@property --pd-d1 { syntax: "<color>"; inherits: true; initial-value: #000; }
+@property --pd-d2 { syntax: "<color>"; inherits: true; initial-value: #000; }
+@property --pd-d3 { syntax: "<color>"; inherits: true; initial-value: #000; }
+@property --pd-dt { syntax: "<color>"; inherits: true; initial-value: #000; }
+@property --pd-chipd { syntax: "<color>"; inherits: true; initial-value: #000; }
+@property --pd-chipdt { syntax: "<color>"; inherits: true; initial-value: #000; }
+@property --pd-tile { syntax: "<color>"; inherits: true; initial-value: #000; }
+@property --pd-rim { syntax: "<color>"; inherits: true; initial-value: #000; }
+@property --pd-letter { syntax: "<color>"; inherits: true; initial-value: #000; }
+@property --pd-bar { syntax: "<color>"; inherits: true; initial-value: #000; }
+
+.pd {
+  --fs: 11vw; --pd-blue: #3a5af0;
+  position: relative; width: 100%; height: 100vh; height: 100svh; min-height: 520px; overflow: hidden; isolation: isolate;
+  background: var(--pd-l3); contain: layout paint style; user-select: none; -webkit-user-select: none;
+  font-family: "Archivo", "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+  transition: --pd-l1 .7s ease, --pd-l2 .7s ease, --pd-l3 .7s ease, --pd-lt .7s ease, --pd-d1 .7s ease, --pd-d2 .7s ease, --pd-d3 .7s ease, --pd-dt .7s ease, --pd-chipd .7s ease, --pd-chipdt .7s ease, --pd-tile .7s ease, --pd-rim .7s ease, --pd-letter .7s ease, --pd-bar .7s ease;
+}
+/* soft entry from the landing's black above */
+.pd::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 22vh; z-index: 4; pointer-events: none; background: linear-gradient(to bottom, var(--pd-fade, #03050a) 0%, color-mix(in srgb, var(--pd-fade, #03050a) 72%, transparent) 28%, color-mix(in srgb, var(--pd-fade, #03050a) 30%, transparent) 62%, transparent 100%); }
+.pd-scene, .pd-clip { position: absolute; inset: 0; }
+.pd-clip { will-change: clip-path; clip-path: polygon(0 0, 52% 0, 56% 100%, 0 100%); }
+.pd-scene { display: flex; align-items: center; justify-content: center; }
+/* bright world (right of the rope) */
+.pd-light { background: radial-gradient(95% 80% at 50% 56%, var(--pd-l1) 0%, var(--pd-l2) 48%, var(--pd-l3) 100%); color: var(--pd-lt); }
+/* dark world (left of the rope): continues the black of the landing above (near-black at the edges, a breath of colour in the middle) */
+.pd-dark { background: radial-gradient(90% 75% at 50% 52%, var(--pd-d1) 0%, var(--pd-d2) 45%, var(--pd-d3) 100%); color: var(--pd-dt); }
+
+/* headline: identical position in both worlds, so the rope simply reveals one or the other */
+.pd-h {
+  margin: 0; padding: 0 4vw; text-align: center; font-weight: 900; font-stretch: 100%; font-variation-settings: "wdth" 100;
+  font-size: var(--fs); line-height: .9; letter-spacing: -.035em; text-transform: uppercase; transform: translateY(-3.5%);
+  -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision;
+}
+.pd-ln { display: block; white-space: nowrap; }
+
+.pd-foot { position: absolute; left: 0; right: 0; bottom: max(3.6vh, 22px); display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 16px; }
+.pd-tag, .pd-url { margin: 0; }
+.pd-tag span, .pd-url span { display: inline-block; border-radius: 999px; font-family: "Inter Tight", "Inter", system-ui, sans-serif; font-weight: 600; text-align: center; }
+.pd-tag span { padding: 9px 22px 8px; font-size: 13px; letter-spacing: .16em; text-transform: uppercase; }
+.pd-url span { padding: 6px 16px 7px; font-size: 15px; letter-spacing: .03em; }
+/* on the dark world the pills are solid accent chips; on the bright world they melt into it */
+.pd-dark .pd-tag span, .pd-dark .pd-url span { background: var(--pd-chipd); color: var(--pd-chipdt); }
+.pd-light .pd-tag span, .pd-light .pd-url span { background: transparent; color: var(--pd-lt); }
+
+/* copy changes when a theme is picked: the headline and pills rise in */
+.pd-anim .pd-h { animation: pd-rise .6s cubic-bezier(.2,.75,.2,1) both; }
+.pd-anim .pd-foot { animation: pd-fade .6s .08s ease both; }
+@keyframes pd-rise { from { opacity: 0; transform: translateY(calc(-3.5% + 26px)); } to { opacity: 1; transform: translateY(-3.5%); } }
+@keyframes pd-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* the rig: pivot is the element's origin, JS places it above the top edge and rotates it. The rope's two halves take the colour of the world
+   they sit on, so the edge between the worlds stays crisp whatever the theme. */
+.pd-rig { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; z-index: 3; --L: 1200px; --tile: 108px; --psi: 0rad; }
+.pd-rope { position: absolute; left: -1.5px; top: 0; width: 3px; height: var(--L); display: block; background: linear-gradient(90deg, var(--pd-dt) 50%, var(--pd-lt) 50%); }
+.pd-ring { position: absolute; left: -7px; top: calc(var(--L) - 7px); width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--pd-dt); box-sizing: border-box; display: block; background: var(--pd-tile); z-index: 2; }
+.pd-tile {
+  position: absolute; left: calc(var(--tile) / -2); top: calc(var(--L) + 4px); width: var(--tile); height: var(--tile);
+  border-radius: calc(var(--tile) * .27); transform-origin: 50% 0; transform: rotate(var(--psi));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--pd-tile), #fff 9%) 0%, var(--pd-tile) 55%, color-mix(in srgb, var(--pd-tile), #000 35%) 100%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pd-rim) 60%, transparent), 0 0 calc(var(--tile) * .35) color-mix(in srgb, var(--pd-rim) 35%, transparent), inset 0 0 0 calc(var(--tile) * .05) var(--pd-rim), inset 0 calc(var(--tile) * .03) 0 calc(var(--tile) * .035) rgba(255, 255, 255, .45), inset 0 calc(var(--tile) * -.08) calc(var(--tile) * .14) rgba(0, 0, 0, .55);
+  display: grid; place-items: center;
+}
+.pd-tile b { font-weight: 900; font-size: calc(var(--tile) * .5); line-height: 1; color: var(--pd-letter); transform: skewX(-9deg) translateY(2%); font-family: "Archivo", sans-serif; font-variation-settings: "wdth" 112; animation: pd-pop .5s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes pd-pop { from { opacity: 0; transform: skewX(-9deg) translateY(2%) scale(.6); } to { opacity: 1; transform: skewX(-9deg) translateY(2%) scale(1); } }
+
+/* soft shadow that keeps falling to the lower right no matter how the tile turns */
+.pd-shadow { position: absolute; left: 0; top: 0; z-index: 2; width: var(--tile, 108px); height: var(--tile, 108px); border-radius: calc(var(--tile, 108px) * .3); background: rgba(0, 0, 0, .42); filter: blur(22px); will-change: transform; pointer-events: none; }
+
+/* "Try it for" bar: sits just under the site's top tab */
+.pd-bar {
+  position: absolute; z-index: 6; top: 74px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px);
+  display: flex; align-items: center; gap: 4px; padding: 6px 8px 6px 20px; border-radius: 999px; background: var(--pd-bar);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .3), inset 0 0 0 1px rgba(255, 255, 255, .06);
+  font-family: "Inter Tight", "Inter", system-ui, sans-serif; color: #f4efe9;
+}
+.pd-bar-l { font-size: 15px; font-weight: 500; opacity: .62; white-space: nowrap; margin-right: 6px; }
+.pd-tabs { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.pd-tabs::-webkit-scrollbar { display: none; }
+.pd-tab {
+  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 9px; flex: none; cursor: pointer; white-space: nowrap;
+  padding: 0 16px; height: 38px; border-radius: 999px; font-size: 15.5px; font-weight: 500; color: rgba(244, 239, 233, .92);
+  transition: background .25s ease, color .25s ease; -webkit-tap-highlight-color: transparent;
+}
+.pd-tab i { width: 13px; height: 13px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
+.pd-tab:hover { background: rgba(255, 255, 255, .09); }
+.pd-tab.on { background: #fff; color: #17120f; font-weight: 600; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
+.pd-tab:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.pd-probe { position: absolute; left: -9999px; top: 0; visibility: hidden; pointer-events: none; font-family: "Archivo", "Inter Tight", Arial, sans-serif; font-weight: 900; font-size: 100px; line-height: 1; font-stretch: 100%; font-variation-settings: "wdth" 100; letter-spacing: -.035em; white-space: nowrap; }
+.pd-probe span { display: inline-block; text-transform: uppercase; }
+
+@media (max-width: 700px) {
+  .pd { min-height: 480px; }
+  .pd-h { line-height: .92; transform: translateY(-4%); }
+  @keyframes pd-rise { from { opacity: 0; transform: translateY(calc(-4% + 22px)); } to { opacity: 1; transform: translateY(-4%); } }
+  .pd-foot { gap: 9px; bottom: max(3vh, 20px); }
+  .pd-tag span { padding: 7px 14px 6px; font-size: 9.5px; letter-spacing: .1em; max-width: 92vw; }
+  .pd-url span { padding: 5px 13px 6px; font-size: 13px; }
+  .pd-shadow { filter: blur(14px); }
+  .is-tier1 .pd-shadow, .is-potato .pd-shadow { filter: blur(8px); }
+  /* the options become a snap-slider: centred pick, edges fade out instead of being cut off */
+  .pd-bar { top: 62px; left: 12px; right: 12px; transform: none; max-width: none; padding: 5px; }
+  .pd-bar-l { display: none; }
+  .pd-tabs { position: relative; width: 100%; gap: 4px; padding-inline: 34%; scroll-snap-type: x mandatory; scroll-padding-inline: 34%;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16%, #000 84%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 16%, #000 84%, transparent 100%); }
+  .pd-tab { height: 42px; padding: 0 18px; font-size: 15px; scroll-snap-align: center; scroll-snap-stop: always; opacity: .6; transition: background .25s ease, color .25s ease, opacity .25s ease, transform .25s ease; }
+  .pd-tab.on { opacity: 1; transform: scale(1.04); }
+}
+@media (prefers-reduced-motion: reduce) { .pd-clip, .pd-rig, .pd-shadow { will-change: auto; } .pd-anim .pd-h, .pd-anim .pd-foot, .pd-tile b { animation: none; } .pd { transition: none; } }
+
+/* ---------- live backgrounds ---------- */
+/* each world is its own stacking context, so the bright headline can never paint over the dark world (the clip only works if nothing escapes it) */
+.pd-scene { overflow: hidden; isolation: isolate; }
+.pd-fx { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.pd-h { position: relative; z-index: 2; }
+
+/* colour pools: big soft radial lights that drift slowly (transform only, so they run on the compositor) */
+.pd-blob { position: absolute; width: 74vmax; height: 74vmax; border-radius: 50%; will-change: transform; background: radial-gradient(closest-side, var(--c), transparent 72%); }
+.pd-blob.b1 { left: -16vmax; top: -26vmax; animation: pd-d1 28s ease-in-out infinite alternate; }
+.pd-blob.b2 { right: -22vmax; bottom: -30vmax; animation: pd-d2 36s ease-in-out infinite alternate; }
+.pd-blob.b3 { left: 24%; top: 26%; width: 56vmax; height: 56vmax; animation: pd-d3 31s ease-in-out infinite alternate; }
+@keyframes pd-d1 { from { transform: translate3d(-4vw, -3vh, 0) scale(1); } to { transform: translate3d(16vw, 14vh, 0) scale(1.28); } }
+@keyframes pd-d2 { from { transform: translate3d(6vw, 4vh, 0) scale(1.12); } to { transform: translate3d(-18vw, -12vh, 0) scale(.92); } }
+@keyframes pd-d3 { from { transform: translate3d(-12vw, 10vh, 0) scale(.9); } to { transform: translate3d(12vw, -12vh, 0) scale(1.22); } }
+.pd-dark .pd-blob.b1 { --c: color-mix(in srgb, var(--pd-rim) 34%, transparent); }
+.pd-dark .pd-blob.b2 { --c: color-mix(in srgb, var(--pd-chipd) 28%, transparent); }
+.pd-dark .pd-blob.b3 { --c: color-mix(in srgb, var(--pd-d1) 85%, transparent); }
+.pd-light .pd-blob.b1 { --c: rgba(255, 255, 255, .42); }
+.pd-light .pd-blob.b2 { --c: color-mix(in srgb, var(--pd-d1) 30%, transparent); }
+.pd-light .pd-blob.b3 { --c: rgba(255, 255, 255, .28); }
+
+/* a fine grid that slides against the swing (JS), fading out toward the edges */
+.pd-grid {
+  position: absolute; inset: -140px; will-change: transform; opacity: .9;
+  background-image: linear-gradient(color-mix(in srgb, currentColor 9%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, currentColor 9%, transparent) 1px, transparent 1px);
+  background-size: 76px 76px; background-position: center;
+  -webkit-mask-image: radial-gradient(ellipse 70% 62% at 50% 55%, #000 0%, transparent 100%); mask-image: radial-gradient(ellipse 70% 62% at 50% 55%, #000 0%, transparent 100%);
+}
+
+/* the path of the swing: dashed arc, hairline, ticks */
+.pd-arcs { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; }
+.pd-arc.a1 { stroke-width: 2; stroke-dasharray: 1 11; stroke-linecap: round; opacity: .5; }
+.pd-arc.a2 { stroke-width: 1; opacity: .16; }
+.pd-ticks { stroke-width: 2; stroke-linecap: round; opacity: .42; }
+
+/* motes: embers in the dark world, bubbles in the bright one */
+.pd-dot { position: absolute; bottom: -24px; border-radius: 50%; opacity: 0; will-change: transform, opacity; animation: pd-mote 24s linear infinite; }
+.pd-dark .pd-dot { background: radial-gradient(circle, #fff 0 20%, color-mix(in srgb, var(--pd-rim) 75%, transparent) 38%, transparent 70%); }
+.pd-light .pd-dot { background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, .8), rgba(255, 255, 255, .14) 58%, transparent 72%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); }
+@keyframes pd-mote { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 12% { opacity: .9; } 85% { opacity: .9; } 100% { transform: translate3d(var(--sw, 0), -112vh, 0); opacity: 0; } }
+
+/* light that travels with the tile, film grain on top of everything, a vignette on the bright world */
+.pd-glow { position: absolute; left: 0; top: 0; z-index: 2; width: calc(var(--tile, 108px) * 5.6); height: calc(var(--tile, 108px) * 5.6); border-radius: 50%; pointer-events: none; will-change: transform;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--pd-rim) 40%, transparent), color-mix(in srgb, var(--pd-rim) 12%, transparent) 55%, transparent 100%); }
+.pd-grain { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: .13;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.1 -.25'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.pd-light::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(120% 100% at 50% 50%, transparent 55%, rgba(0, 0, 0, .16) 100%); }
+
+/* only run the motion while the section is on screen */
+.pd:not(.is-live) .pd-blob, .pd:not(.is-live) .pd-dot { animation-play-state: paused; }
+@media (max-width: 700px) {
+  .pd-blob.b3 { display: none; }
+  .pd-dot:nth-child(n+10) { display: none; }
+  .pd-grid { background-size: 56px 56px; inset: -100px; }
+  .pd-arc.a1 { stroke-width: 1.6; }
+}
+.is-tier1 .pd-blob.b3, .is-tier1 .pd-dot:nth-child(n+8) { display: none; }
+.is-potato .pd-fx .pd-dot, .is-potato .pd-grain { display: none; }
+.is-potato .pd-blob { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pd-blob, .pd-dot { animation: none !important; } .pd-dot { display: none; } }
