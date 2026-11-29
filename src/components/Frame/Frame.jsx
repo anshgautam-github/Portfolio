@@ -60,6 +60,7 @@ export default function Frame() {
   const ref = useRef(null);
   const ringRef = useRef(null);
   const edgeRef = useRef(null);
+  const shadeRef = useRef(null);
   const brandRef = useRef(null);
 
   useEffect(() => {
@@ -68,22 +69,28 @@ export default function Frame() {
     // H is cached: reading clientHeight on every scroll frame forces a full style + layout flush, even once the frame is long gone
     let H = el.clientHeight || window.innerHeight, W = el.clientWidth;   // W is cached too: reading clientWidth right after the style writes below forced a layout on every scroll frame
     // scrolling out of the hero: the margins and rounded corners melt away so the page runs full-bleed, but the brand notch stays pinned at top-centre
+    let lastT = -1, lastTop = "";                        // last drawn state: identical frames write nothing (no path re-parse, no style invalidation)
     let settled = false;                                // fully scrolled: the path is final, so skip all writes until a resize
     const draw = () => {
       raf = 0;
-      const t = Math.min(1, Math.max(0, (window.scrollY || 0) / (H * 0.75)));
+      // quantised to 1/240: a step moves the corner radius by ~0.1px, invisible, but it stops every sub-pixel scroll tick from re-rasterising the full-screen ring
+      const t = Math.round(Math.min(1, Math.max(0, (window.scrollY || 0) / (H * 0.75))) * 240) / 240;
       if (t >= 1 && settled) return;
+      if (t === lastT) return;
+      lastT = t;
       const e = t * t * (3 - 2 * t);
       const k = 1 - e;
       settled = t >= 1;
       const d = build(W, H, { m: base.m * k, r: base.r * k, nw: base.nw, nh: base.nh, nr: base.nr, bleed: base.m * k < 0.5 ? 3 : 0 });
       ringRef.current?.setAttribute("d", d.ring);
+      shadeRef.current?.setAttribute("d", d.ring);
       edgeRef.current?.setAttribute("d", d.edge);
-      el.style.setProperty("--fr-top", `${base.m * k}px`);   // brand text + blur halo ride up with the shrinking margin
+      const top = `${(base.m * k).toFixed(2)}px`;
+      if (top !== lastTop) { lastTop = top; el.style.setProperty("--fr-top", top); }   // brand text + blur halo ride up with the shrinking margin (via transform: no layout)
       if (edgeRef.current) edgeRef.current.style.opacity = String(k);   // no hairline around the screen edge once it is full-bleed
     };
     const req = () => { if (!raf) raf = requestAnimationFrame(draw); };
-    const resize = () => { base = read(el); H = el.clientHeight || window.innerHeight; W = el.clientWidth; settled = false; req(); };
+    const resize = () => { lastT = -1; base = read(el); H = el.clientHeight || window.innerHeight; W = el.clientWidth; settled = false; req(); };
     draw();
     const offScroll = onScrollFrame(draw);              // same tick as ScrollTrigger, not a frame behind it
     const ro = new ResizeObserver(resize);
@@ -101,6 +108,7 @@ export default function Frame() {
     <div className="fr" ref={ref}>
       <div className="fr-halo" aria-hidden="true"><i /><i /><i /><b /></div>
       <svg className="fr-svg" width="100%" height="100%" aria-hidden="true">
+        <path className="fr-shade" ref={shadeRef} fillRule="evenodd" />
         <path className="fr-ring" ref={ringRef} fillRule="evenodd" />
         <path className="fr-edge" ref={edgeRef} />
       </svg>
