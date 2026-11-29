@@ -78,7 +78,7 @@ export default function FreefallLoader() {
       if (sh > 0.02) { const t = performance.now(); host.style.transform = `translate3d(${(Math.sin(t * 0.071) + Math.sin(t * 0.173)) * sh * 1.7}px,${(Math.sin(t * 0.093) + Math.sin(t * 0.211)) * sh * 1.7}px,0) scale(${1 + sh * 0.012})`; shaken = true; }
       else if (shaken) { host.style.transform = ""; shaken = false; }
       const gq = Math.round(sh * 40) / 40;                      // quantised, and set only on the two overlays that read it: a custom property changed on the root restyles the whole story tree every frame
-      if (gq !== gLast) { gLast = gq; const gs = gq.toFixed(3); if (H.scan) H.scan.style.setProperty("--g", gs); if (H.vig) H.vig.style.setProperty("--g", gs); }
+      if (gq !== gLast) { gLast = gq; }
       // the live feed waits until the big name has dissolved, then fades in (and tucks away again if you scroll back to the start)
       // keep clear of the story's own text: the card steps aside whenever a caption (or the big altitude block) would reach it
       if ((fitN = (fitN + 1) % 24) === 0 && H.telem) {
@@ -103,7 +103,29 @@ export default function FreefallLoader() {
     // the readout slides in once the scene has settled
     const hudT = setTimeout(() => root.classList.add("is-hud"), 700);
     const ringP = root.querySelector(".fl-ringp"), edgeP = root.querySelector(".fl-edge");
-    const drawRing = () => { const d = buildFramePath(root.clientWidth, root.clientHeight, readFrameVars(root)); ringP.setAttribute("d", d.ring); edgeP.setAttribute("d", d.edge); };
+    /* The vignette and the scan lines were two full-screen CSS layers (~20-30 MB each at 2x). They are painted once into canvases instead: the vignette into a tiny
+       192x108 texture that the compositor stretches (a smooth gradient is unchanged by that), the scan lines at CSS-pixel resolution shown pixelated (the same 1px lines). */
+    const vigC = root.querySelector(".fl-vig"), scanC = root.querySelector(".fl-scan");
+    const paintVig = () => {
+      const c = vigC && vigC.getContext("2d"); if (!c) return;
+      const w = vigC.width, h = vigC.height;   // CSS: radial-gradient(125% 100% at 50% 46%, transparent 52%, rgba(0,0,0,.5) 100%)
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h);
+      c.setTransform(w * 1.25, 0, 0, h, w / 2, h * 0.46);   // unit circle -> the ellipse with radii 125% x 100%, centred at 50% 46%
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.52, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.5)");
+      c.fillStyle = g; c.fillRect(-2, -2, 4, 4);
+    };
+    let scanW = 0, scanH = 0;
+    const paintScan = () => {
+      if (!scanC || getComputedStyle(scanC).display === "none") return;
+      const w = Math.max(1, root.clientWidth), h = Math.max(1, root.clientHeight);
+      if (w === scanW && h === scanH) return; scanW = w; scanH = h;
+      scanC.width = w; scanC.height = h;
+      const c = scanC.getContext("2d"); c.fillStyle = "rgba(0,0,0,.2)";
+      for (let y = 2; y < h; y += 3) c.fillRect(0, y, w, 1);   // CSS: repeating-linear-gradient(transparent 0 2px, rgba(0,0,0,.2) 2px 3px)
+    };
+    paintVig(); paintScan();
+    const drawRing = () => { paintScan(); const d = buildFramePath(root.clientWidth, root.clientHeight, readFrameVars(root)); ringP.setAttribute("d", d.ring); edgeP.setAttribute("d", d.edge); };
     drawRing();
     const ro = new ResizeObserver(drawRing); ro.observe(root);
     const skipBtn = root.querySelector(".fl-skip");
@@ -264,8 +286,8 @@ export default function FreefallLoader() {
 
       {/* ---- mission control: grain + vignette over the scene, then the readout (all decorative; driven by the same progress as the descent) ---- */}
       <div className="fl-grain" aria-hidden="true" />
-      <div className="fl-scan" aria-hidden="true" />
-      <div className="fl-vig" aria-hidden="true" />
+      <canvas className="fl-scan" aria-hidden="true" />
+      <canvas className="fl-vig" aria-hidden="true" width="192" height="108" />
       <div className="fl-corners" aria-hidden="true"><i /><i /><i /><i /></div>
       <div className="fl-hud" aria-hidden="true">
 

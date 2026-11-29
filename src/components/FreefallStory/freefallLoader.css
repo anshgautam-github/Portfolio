@@ -416,3 +416,17 @@ html.is-mobile .fs--loader .hero { perspective: none; }
 .fs-loader .fl-brand { inset: auto; left: 50%; top: 0; bottom: 0; width: max-content; transform: translateX(-50%); display: flex; align-items: center; justify-content: center;
   font-size: clamp(13px, 1.5vw, 22px); letter-spacing: .01em; line-height: 1; }
 @media (max-width: 640px) { .fs-loader .fl-brand { font-size: 12px; letter-spacing: .01em; } }
+
+
+/* =====================================================================================================
+   GPU MEMORY PASS (loader)
+   - .fl-vig / .fl-scan are canvases now (painted once in FreefallLoader.jsx): same look, a fraction of the texture memory.
+   - once the cloud hand-over starts, the decorative layers are not just faded: they are taken off the compositor after the fade, so the loader no longer
+     holds ~120 layers' worth of HUD / vignette / scan memory while the landing page below is being built and shown.
+   ===================================================================================================== */
+.fs-loader canvas.fl-vig { width: 100%; height: 100%; background: none; }
+.fs-loader canvas.fl-scan { width: 100%; height: 100%; background: none; image-rendering: pixelated; }
+.fs-loader.is-clouding .fl-hud, .fs-loader.is-clouding .fl-vig, .fs-loader.is-clouding .fl-scan, .fs-loader.is-clouding .fl-corners, .fs-loader.is-clouding .fl-grain {
+  visibility: hidden; transition: opacity .6s ease, visibility 0s linear .65s;
+}
+.fs-loader.is-clouding .fl-hud > *, .fs-loader.is-clouding .fs .hud { will-change: auto; }
