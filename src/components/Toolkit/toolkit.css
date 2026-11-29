@@ -415,7 +415,6 @@
   top: 50%;
   overflow: hidden;
   pointer-events: none;
-  will-change: transform, opacity;
   background: #090d22;   /* night navy: a tile that is not painted yet is dark, never a flash of light blue */
 }
 
@@ -450,7 +449,8 @@ html.is-mobile .tk-scan {
 }
 
 /* the scene that rises over the stage is opaque: once it has fully arrived the stage underneath is not drawn at all (set by Toolkit.jsx) */
-/* (the stage used to be visibility:hidden once covered: that freed its painted tiles, so scrolling back up flashed it un-painted. It stays painted, with its animations paused.) */
+/* once the scene has landed and scrolling has settled the stage behind it is released (Toolkit.jsx restores it early on the way back up) */
+.tk-sec[data-covered="1"] .tk-bg { visibility: hidden; }
 
 
 /* =====================================================================================================

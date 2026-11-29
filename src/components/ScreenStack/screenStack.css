@@ -92,10 +92,10 @@
 /* ---- ambient light + floor ---- */
 .ss-amb { position: absolute; inset: 0; pointer-events: none; overflow: hidden; contain: strict; }
 /* both glows are fixed gradients that are only MOVED (transform) and faded (opacity) from screenStack.js: nothing here is ever repainted while scrolling */
-.ss-amb-a, .ss-amb-b { position: absolute; inset: -6%; opacity: 0; will-change: transform, opacity; transform: translate3d(0, 0, 0); }
-.ss-amb-a { background: radial-gradient(48% 46% at 50% 50%, rgba(63, 114, 238, 0.34), rgba(63, 114, 238, 0) 72%); }
-.ss-amb-b::before { content: ""; position: absolute; inset: 0; background: radial-gradient(30% 30% at 50% 50%, rgba(143, 123, 255, 0.22), rgba(143, 123, 255, 0) 70%); animation: ss-breathe 12s ease-in-out infinite alternate; animation-play-state: paused; will-change: transform; }
-.ss-sticky.is-near .ss-amb-b::before { animation-play-state: running; }
+/* the glows are tiny canvases scaled up (see screenStack.js): same 112% box as the old inset: -6%, a few hundred times less GPU memory than a gradient layer */
+.ss-amb-a, .ss-amb-b { position: absolute; left: -6%; top: -6%; width: 112%; height: 112%; display: block; opacity: 0; will-change: transform, opacity; transform: translate3d(0, 0, 0); }
+.ss-amb-b canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; animation: ss-breathe 12s ease-in-out infinite alternate; animation-play-state: paused; will-change: transform; }
+.ss-sticky.is-near .ss-amb-b canvas { animation-play-state: running; }
 .ss.is-static .ss-amb-a { opacity: 0.6; }
 @keyframes ss-breathe { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-2vw, 1.5vh, 0) scale(1.1); } }
 .ss-floor { position: absolute; left: 50%; top: 0; width: var(--fw, 50vw); height: 16vh; opacity: 0; transform: translate3d(-50%, 80vh, 0); transform-origin: 50% 0; will-change: transform, opacity;

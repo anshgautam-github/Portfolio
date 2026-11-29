@@ -275,3 +275,14 @@
 @keyframes dv-spark { from { opacity: .2; } to { opacity: 1; } }
 .dv:not(.is-live) .dv-spark, .is-scrolling .dv-spark { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .dv-spark { animation: none; } }
+
+
+/* =====================================================================
+   GPU MEMORY PASS (same picture, fewer / smaller surfaces)
+   - the card was two stacked will-change layers + backface-visibility holding the same full-screen content: one layer now
+   - the film grain over the night used an overlay blend (an extra full-screen blend surface): normal blend, same speckle on near-black
+   - once the night is up, the pale-day layers (grid, pastel wash, canvas, grain) are invisible behind it: hidden so their tiles are freed
+   ===================================================================== */
+.dv-card-in { will-change: auto; backface-visibility: visible; }
+.dv-night::after { mix-blend-mode: normal; opacity: 0.06; }
+.dv.dv-dark .dv-grid, .dv.dv-dark .dv-bg, .dv.dv-dark .dv-stage::before, .dv.dv-dark .dv-grain { visibility: hidden; }

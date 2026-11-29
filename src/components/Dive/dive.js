@@ -170,7 +170,7 @@ export default function initDive(root) {
 
     // the night behind the eye
     const showNight = p >= pCover;
-    night.style.visibility = showNight ? "visible" : "hidden";
+    night.style.visibility = showNight && p < 0.86 ? "visible" : "hidden";   // from 0.86 the card covers every pixel: nothing behind it needs a surface or a frame
     if (showNight !== nightOn) { nightOn = showNight; root.classList.toggle("dv-dark", nightOn); }   // pale paper behind the stage must not peek out at its top/bottom edge
     const fade = seg(p, P_B1, 0.68);
     svg.style.opacity = (1 - easeOut(fade)).toFixed(3);

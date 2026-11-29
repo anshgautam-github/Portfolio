@@ -632,3 +632,19 @@ html.is-mobile .gd-snd { box-shadow: none; }
 }
 /* the watering can steps aside while the pointer is over the footer */
 .gd:has(.gd-foot:hover) .gd-can { visibility: hidden !important; }
+
+/* ---------- GPU memory: this scene is night-only, so what the night theme already hides (opacity 0) is not rendered at all ---------- */
+.gd[data-night="1"] .gd-sun,
+.gd[data-night="1"] .gd-birds,
+.gd[data-night="1"] .gd-pollen,
+.gd[data-night="1"] .gd-critters,
+.gd[data-night="1"] .ss-glit--sun,
+.gd[data-night="1"] .ss-sea-d { display: none; }
+
+/* the light rays: the square was 130vmax but its mask is already fully transparent beyond ~48vmax from the centre. 100vmax holds the same picture
+   (identical rays, identical fade: the mask radius is pinned to the old absolute size) in ~40% fewer pixels. */
+.gd-rays {
+  width: 100vmax; height: 100vmax; margin: -50vmax 0 0 -50vmax;
+  -webkit-mask-image: radial-gradient(circle 91.9vmax at 50% 50%, #000 0, rgba(0, 0, 0, 0.55) 18%, transparent 52%);
+  mask-image: radial-gradient(circle 91.9vmax at 50% 50%, #000 0, rgba(0, 0, 0, 0.55) 18%, transparent 52%);
+}

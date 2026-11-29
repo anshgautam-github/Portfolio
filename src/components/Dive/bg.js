@@ -30,7 +30,7 @@ export default function initBg(stage, getP, isLive) {
   const cv = stage.querySelector("[data-dv-bg]");
   if (!cv) return () => {};
   const ctx = cv.getContext("2d");
-  let W = 0, H = 0, dpr = 1, step = 64, sc = 1;
+  let W = 0, H = 0, dpr = 1, step = 64, sc = 1, freed = false;   // freed: backing store released while nothing is drawn (it is only needed before the dive)
   const ptr = { x: 0, y: 0, sx: 0, sy: 0, hx: 0, hy: 0, psx: 0, psy: 0, last: -99, inside: false };
   const clouds = [], waves = [], sprites = [];
   let seed = 7;
@@ -38,7 +38,7 @@ export default function initBg(stage, getP, isLive) {
 
   const measure = () => {
     W = stage.clientWidth; H = stage.clientHeight; dpr = capDpr(1.75, 1.25);
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    if (!freed) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     step = clamp(W / 22, 44, 84); sc = clamp(Math.min(W, H) / 800, 0.6, 1.5);
     sprites.length = 0; for (let i = 0; i < 4; i++) sprites.push(makeCloud(i + 1));
     const want = W < 768 ? 6 : 10; clouds.length = 0;
@@ -63,10 +63,12 @@ export default function initBg(stage, getP, isLive) {
 
   let lastT = 0;
   const tick = (_, dtMs) => {
-    if (!isLive()) return;
+    const p = getP();
+    if (!isLive() || p >= 0.3) { if (!freed) { freed = true; cv.width = cv.height = 1; } return; }   // the lattice has faded out by 0.3: give its texture back
+    if (freed) { freed = false; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const now = performance.now();
     if (skipFrame(now, tick.t || 0)) return; tick.t = now;
-    const p = getP(), fade = 1 - seg(p, 0.1, 0.3);
+    const fade = 1 - seg(p, 0.1, 0.3);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     if (fade <= 0.01) return;
     const t = gsap.ticker.time, dt = Math.min(0.05, dtMs / 1000 || 0.016);
@@ -139,7 +141,7 @@ export function initNightBg(night, getP, isLive) {
   const cv = night.querySelector("[data-dv-nbg]");
   if (!cv) return () => {};
   const ctx = cv.getContext("2d"), TAU = 6.283;
-  let W = 0, H = 0, dpr = 1, sc = 1, step = 36;
+  let W = 0, H = 0, dpr = 1, sc = 1, step = 36, freed = true;   // the night canvas only gets a backing store while the night is actually visible
   const layers = [[], []], DEP = [6, 16];
   const ptr = { x: 0.5, y: 0.5, sx: 0.5, sy: 0.5, hx: 0.5, hy: 0.5, last: -99 };
   let seed = 23;
@@ -148,7 +150,7 @@ export function initNightBg(night, getP, isLive) {
 
   const measure = () => {
     W = night.clientWidth; H = night.clientHeight; dpr = capDpr(1.5, 1.1); sc = clamp(Math.min(W, H * 1.5) / 900, 0.7, 1.3);
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    if (!freed) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     step = clamp(W / 40, 28, 44);
     const k = W < 768 ? 0.55 : 1, want = [46, 22];
     layers.forEach((L, i) => { const n = (want[i] * k) | 0; while (L.length < n) L.push({ x: rnd() * W, y: rnd() * H, r: 0.55 + i * 0.35 + rnd() * 0.45, ph: rnd() * TAU, sp: 0.35 + rnd() * 0.9, a: 0.35 + rnd() * 0.5, c: TINT[(rnd() * TINT.length) | 0], glow: i === 1 && rnd() < 0.22 }); L.length = n; });
@@ -159,7 +161,8 @@ export function initNightBg(night, getP, isLive) {
   window.addEventListener("pointermove", onMove, { passive: true });
 
   const tick = (_, dtMs) => {
-    if (!isLive()) return;
+    if (!isLive()) { if (!freed) { freed = true; cv.width = cv.height = 1; } return; }
+    if (freed) { freed = false; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const now = performance.now(); if (skipFrame(now, tick.t || 0)) return; tick.t = now;
     const t = gsap.ticker.time, dt = Math.min(0.05, dtMs / 1000 || 0.016), fade = seg(getP(), 0.6, 0.72);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);

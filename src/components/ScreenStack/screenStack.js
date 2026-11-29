@@ -104,7 +104,25 @@ export default function initScreenStack(root) {
     });
   };
 
-  /* ---------------- ambient light: fixed gradients that are only ever MOVED (transform) and faded (opacity) ---------------- */
+  /* ---------------- ambient light: fixed gradients that are only ever MOVED (transform) and faded (opacity) ----------------
+     GPU memory: each glow used to be a full-screen CSS gradient layer (112% of the viewport, at 2x ~18-26 MB), four of them across the two stages. They are
+     smooth radial falloffs, so they are painted ONCE into a tiny canvas (its texture is just the backing store, ~0.1 MB) and the compositor scales it up
+     bilinearly: the same picture, the same transform / opacity animation, a few hundred times less video memory. */
+  const paintGlow = (cv) => {
+    const ctx = cv.getContext("2d"); if (!ctx) return;
+    const w = cv.width, h = cv.height, a = cv.dataset.glow === "a";
+    // same shapes as the old CSS: a = radial-gradient(48% 46%, rgba(63,114,238,.34) -> 0 at 72%), b = radial-gradient(30% 30%, rgba(143,123,255,.22) -> 0 at 70%)
+    const rx = a ? 0.48 : 0.30, ry = a ? 0.46 : 0.30, stop = a ? 0.72 : 0.70, rgb = a ? "63,114,238" : "143,123,255", alpha = a ? 0.34 : 0.22;
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    ctx.translate(w / 2, h / 2); ctx.scale(rx * w, ry * h);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, `rgba(${rgb},${alpha})`); g.addColorStop(stop, `rgba(${rgb},0)`); g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g; ctx.fillRect(-w / (2 * rx * w), -h / (2 * ry * h), 1 / rx, 1 / ry);
+    ctx.restore();
+  };
+  root.querySelectorAll("canvas[data-glow]").forEach(paintGlow);
+
   const ptr = { x: 0, y: 0, cx: 0, cy: 0 };
   const mkAmb = (el) => (el ? { a: el.querySelector(".ss-amb-a"), b: el.querySelector(".ss-amb-b"), ax: 50, ay: 50, ao: 0, ta: "", tb: "", o: "" } : null);
   const AMB_A = mkAmb(amb), AMB_B = mkAmb(ambB);

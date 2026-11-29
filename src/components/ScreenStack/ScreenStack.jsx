@@ -53,7 +53,7 @@ export default function ScreenStack() {
       <div className="ss-a" data-ss-a>
         <div className="ss-sticky">
           {/* the light the product gives off, and a floor for it to stand on */}
-          <div className="ss-amb" data-ss-amb aria-hidden="true"><i className="ss-amb-a" /><i className="ss-amb-b" /><i className="ss-floor" data-ss-floor /></div>
+          <div className="ss-amb" data-ss-amb aria-hidden="true"><canvas className="ss-amb-a" data-glow="a" width="256" height="160" /><i className="ss-amb-b"><canvas data-glow="b" width="192" height="120" /></i><i className="ss-floor" data-ss-floor /></div>
           {/* an editor's frame: hairlines, crop marks and small live labels */}
           <div className="ss-frame" aria-hidden="true">
             <i className="ss-fv" style={{ left: "4.4%" }} /><i className="ss-fv" style={{ left: "95.6%" }} />
@@ -90,7 +90,7 @@ export default function ScreenStack() {
       {/* ---------- B: the headline and the work ---------- */}
       <div className="ss-b" data-ss-b>
         <div className="ss-sticky ss-sticky--b" data-ss-sb>
-          <div className="ss-amb" data-ss-amb-b aria-hidden="true"><i className="ss-amb-a" /><i className="ss-amb-b" /></div>
+          <div className="ss-amb" data-ss-amb-b aria-hidden="true"><canvas className="ss-amb-a" data-glow="a" width="256" height="160" /><i className="ss-amb-b"><canvas data-glow="b" width="192" height="120" /></i></div>
           <div className="ss-frame" aria-hidden="true">
             <i className="ss-fv" style={{ left: "4.4%" }} /><i className="ss-fv" style={{ left: "95.6%" }} />
             <i className="ss-fc ss-fc-tl" /><i className="ss-fc ss-fc-tr" /><i className="ss-fc ss-fc-bl" /><i className="ss-fc ss-fc-br" />

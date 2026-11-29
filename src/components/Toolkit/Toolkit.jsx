@@ -41,7 +41,7 @@ export default function Toolkit() {
     let ctx;
     let lastW = window.innerWidth;
     let covered = false, rising = false;
-    let peLast = "", liveWant = false, liveT = 0;
+    let peLast = "", liveWant = false, liveT = 0, hideT = 0;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const build = () => {
@@ -72,8 +72,13 @@ export default function Toolkit() {
                   // once the scene has fully arrived the dark stage behind it is hidden: nothing under it is painted or composited any more
                   const ris = self.progress > 0.2;   // the climb has started: the stage behind it stops animating
                   if (ris !== rising) { rising = ris; if (root.current) root.current.dataset.rising = ris ? "1" : "0"; }
-                  const cov = self.progress > 0.88;
-                  if (cov !== covered) { covered = cov; if (root.current) root.current.dataset.covered = cov ? "1" : "0"; }
+                  // The stage behind the scene is ~60% of this section's GPU memory and is completely covered once the scene has landed. It is released only after
+                  // scrolling has settled (never mid-scroll), and restored as soon as the visitor scrolls back up, ~170px BEFORE the scene starts to descend, so its
+                  // tiles are painted again by the time it shows (releasing it right at the cover point used to flash it un-painted on the way back up).
+                  const pr = self.progress;
+                  if (covered && pr < 0.97) { covered = false; if (root.current) root.current.dataset.covered = "0"; }
+                  clearTimeout(hideT);
+                  if (!covered && pr >= 0.9) hideT = setTimeout(() => { covered = true; if (root.current) root.current.dataset.covered = "1"; }, 450);
                 },
               },
         });
@@ -112,7 +117,6 @@ export default function Toolkit() {
         // sits ON screen at ~2% opacity (invisible, but drawn, so every tile gets painted), and right before the climb it hops below the fold at full opacity.
         gsap.set(r, { y: 0, opacity: 0.02, force3D: true });
         gsap.set(g, { width: "100%", height: "100%" });
-        gsap.set(inner.current, { scale: 1, force3D: true });   // no zoom-settle: a changing scale makes the browser re-paint the whole scene at the end of the climb
         shape();
 
         tl.fromTo(r, { y: 0, opacity: 0.02 }, { y: H * 1.04, opacity: 1, ease: "none", duration: 0.001, immediateRender: false }, RISE - 0.002);
@@ -151,7 +155,7 @@ export default function Toolkit() {
     /* the build reads only the section's own box (h-screen), which fonts cannot change, so there is no rebuild on fonts.ready: it used to
        tear down and recreate the pinned timeline a second time at load. App.jsx already refreshes ScrollTrigger once fonts are in. */
     return () => {
-      clearTimeout(t); clearTimeout(liveT);
+      clearTimeout(t); clearTimeout(liveT); clearTimeout(hideT);
       window.removeEventListener("resize", onResize);
       ctx.revert();
       if (wrap.current) wrap.current.style.height = "";
@@ -223,7 +227,7 @@ export default function Toolkit() {
       <div ref={rise} className="absolute inset-0 z-30 will-change-transform" style={{ borderRadius: "inherit" }}>
         {!IS_MOBILE && <div ref={crest} className="tk-crest" aria-hidden="true" />}
         <div ref={gwin} className="tk-gwin" style={{ position: "absolute", left: 0, top: 0, transform: "none", borderRadius: "inherit", overflow: "hidden" }}>
-          <div ref={inner} className="absolute inset-0 will-change-transform">
+          <div ref={inner} className="absolute inset-0">
             <Garden embedded ctl={gctl} />
           </div>
         </div>

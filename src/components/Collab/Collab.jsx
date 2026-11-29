@@ -22,7 +22,7 @@ export default function Collab() {
   useEffect(() => {
     const canvas = cv.current;
     let sc = null, ro = null;
-    let shaking = false, rect = null, rectAt = 0, morphTick = false, vis = false, reel = false, raf = 0, last = performance.now(), alive = true, skipN = 0, wt = 0, it = 0;
+    let shaking = false, rect = null, rectAt = 0, morphTick = false, vis = false, reel = false, raf = 0, last = performance.now(), alive = true, skipN = 0, wt = 0, it = 0, unhide = false;
     // The pills stage (when we live inside it) tells us when the scene is actually on screen: it stays laid out (so nothing is measured or
     // allocated mid-transition) but hidden, and the loop only runs once the pills start to rise.
     const stage = sec.current.closest(".sr-stage");
@@ -31,7 +31,7 @@ export default function Collab() {
     const idle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 700 }) : setTimeout(fn, 120));
     // Pre-warm: finish the shader link, the first draw and the texture uploads one small step at a time while the visitor is still on
     // the capabilities text, so the opening transition has no first-frame hitch.
-    const warm = () => { wt = 0; if (!alive || !sc) return; if (!sc.warm()) wt = setTimeout(warm, 70); };
+    const warm = () => { wt = 0; if (!alive || !sc) return; if (!sc.warm()) wt = setTimeout(warm, 70); else if (sec.current && sec.current.classList.contains("is-parked")) unhide = true; };
     const boot = () => {
       if (sc || !alive) return;
       sc = createScene(glc.current, canvas);
@@ -45,8 +45,15 @@ export default function Collab() {
       warm();
     };
     // Boot when the whole showreel block comes within ~1.5 screens (not when the pills are already rising), and in an idle slot.
-    const pre = new IntersectionObserver(([e]) => { if (e.isIntersecting) { pre.disconnect(); it = idle(boot); } }, { rootMargin: "150% 0px 150% 0px" });
-    pre.observe(sec.current.closest(".sr") || sec.current);
+    // Memory: once booted, the scene stays booted while the section is within ~3 screens. Further away it is parked (textures released, canvases
+    // shrunk to 1x1) and brought back, in stages, when it is within 1.5 screens again, so a long page never keeps this scene's GPU memory around.
+    const parkNow = () => { if (!sc || sc.isParked()) return; sc.park(); clearTimeout(wt); wt = 0; unhide = false; sec.current && sec.current.classList.add("is-parked"); };
+    const unparkNow = () => { if (!sc || !sc.isParked()) return; sc.unpark(); last = performance.now(); warm(); };
+    const anchor = sec.current.closest(".sr") || sec.current;
+    const pre = new IntersectionObserver(([e]) => { if (!e.isIntersecting) return; if (!sc) { if (!it) it = idle(() => { it = 0; boot(); }); } else unparkNow(); }, { rootMargin: "150% 0px 150% 0px" });
+    pre.observe(anchor);
+    const far = new IntersectionObserver(([e]) => { if (!e.isIntersecting) parkNow(); }, { rootMargin: "300% 0px 300% 0px" });
+    far.observe(anchor);
     const live = () => { const on = vis && reel; sec.current && sec.current.classList.toggle("is-live", on); if (on) { last = performance.now(); sc && sc.wake(); } };
     const io = new IntersectionObserver(([e]) => { vis = e.isIntersecting; live(); }, { threshold: 0.05 });
     io.observe(sec.current);
@@ -67,6 +74,7 @@ export default function Collab() {
       if (ptr.current && sec.current) { if (!rect || now - rectAt > 400) { rect = sec.current.getBoundingClientRect(); rectAt = now; } const r = rect; sc.st.mouseT = [((ptr.current[0] - r.left) / r.width - 0.5) * 2, -((ptr.current[1] - r.top) / r.height - 0.5) * 2]; ptr.current = null; }
       const dt = (now - last) / 1000; last = now;
       sc.frame(dt, holding.current);
+      if (unhide) { unhide = false; sec.current && sec.current.classList.remove("is-parked"); }
       const p = Math.min(1, sc.st.shown), pct = Math.round(p * 100);
       // screen vibration: a fine tremor that grows while the hands close in, then a damped jolt when they lock
       { const s2 = sc.st, T2 = s2.t, amp = (s2.done ? 0 : Math.pow(p, 2.4) * 2.4) + s2.shake * s2.shake * 14;
@@ -91,7 +99,7 @@ export default function Collab() {
       if (crd.current && fr === 0) { const s = `X ${(st.mouse[0] >= 0 ? "+" : "") + st.mouse[0].toFixed(2)}  Y ${(st.mouse[1] >= 0 ? "+" : "") + st.mouse[1].toFixed(2)}`; if (s !== lastC.current) { lastC.current = s; crd.current.textContent = s; } }
     };
     raf = requestAnimationFrame(loop);
-    return () => { alive = false; clearTimeout(wt); window.cancelIdleCallback ? window.cancelIdleCallback(it) : clearTimeout(it); holdStop(true); cancelAnimationFrame(raf); io.disconnect(); pre.disconnect(); ro && ro.disconnect(); };
+    return () => { alive = false; clearTimeout(wt); window.cancelIdleCallback ? window.cancelIdleCallback(it) : clearTimeout(it); holdStop(true); cancelAnimationFrame(raf); io.disconnect(); pre.disconnect(); far.disconnect(); ro && ro.disconnect(); if (sc) { sc.dispose(); sc = null; } api.current = null; };
   }, []);
 
   const down = (e) => {
@@ -112,7 +120,6 @@ export default function Collab() {
       onPointerDown={down} onPointerUp={up} onPointerCancel={up} onPointerLeave={up} onPointerMove={move}>
       <canvas ref={glc} className="cb-gl" aria-hidden="true" />
       <canvas ref={cv} className="cb-cv" aria-hidden="true" />
-      <div className="cb-scrim" aria-hidden="true" />
       <div className="cb-frame" aria-hidden="true"><i /><i /><i /><i /></div>
       <span className="cb-vert cb-vert--l" aria-hidden="true">Chapter 07 &mdash; Let&rsquo;s collaborate</span>
       <span className="cb-vert cb-vert--r" aria-hidden="true">AI &times; Human &mdash; Handshake protocol</span>

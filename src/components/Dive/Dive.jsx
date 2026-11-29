@@ -39,7 +39,7 @@ export default function Dive() {
       clone.querySelectorAll("canvas").forEach((c) => { c.removeAttribute("width"); c.removeAttribute("height"); c.removeAttribute("style"); });
       host.appendChild(clone);
       orig.style.display = "none";
-      fx = mountAboutFx(clone);
+      fx = mountAboutFx(clone, { maxPx: 3.2e6 });
       el.dispatchEvent(new CustomEvent("dv-about-ready"));
       window.dispatchEvent(new Event("resize"));            // the story below re-measures now that the About block has left it
     };

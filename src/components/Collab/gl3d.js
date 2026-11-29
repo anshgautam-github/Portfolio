@@ -434,7 +434,7 @@ function placeHand(out, off, pose, t, yaw, pitch, roll, mz, sleeve, bbOut, bbOff
 
 export function createGL3D(canvas) {
   let vao;
-  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
+  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance" });
   if (!gl) return null;
   const pr = gl.createProgram();
   gl.attachShader(pr, shader(gl, gl.VERTEX_SHADER, VS)); gl.attachShader(pr, shader(gl, gl.FRAGMENT_SHADER, tuneFS()));
@@ -463,27 +463,45 @@ export function createGL3D(canvas) {
   vao = gl.createVertexArray(); gl.bindVertexArray(vao);
   // live photo backdrop: public/collab/scene.jpg (+ scene-map.png: R sky, G near vegetation, B cloud) — see liveScene() in the shader
   const pend = []; let tex = null, texMap = null, texA = 1780 / 1232;
-  // Each texture goes up in two separate frames (pixels, then mipmaps) so no single frame eats the whole upload, and the image is decoded
-  // off the main thread first (img.decode) so texImage2D only copies pixels instead of decoding a 1780x1232 picture mid-scroll.
-  let loading = 2;
-  const mk = (im, unit, set) => {
-    let t = null;
-    pend.push(() => { t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im); });
-    pend.push(() => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D);
+  // GPU-memory discipline: textures can be released (section far off screen) and rebuilt from the kept, already-downloaded images; the big photo
+  // is uploaded at half size when the canvas is small enough that the sampler never reads its top mip; everything is freed on dispose().
+  const img = [null, null], gen = [0, 0];                 // gen[i] invalidates queued upload steps of texture i
+  let loading = 2, disposed = false, released = false, needTex = false, wantHalf = false, half = false, viewSet = false;
+  const del = (t) => { if (t) gl.deleteTexture(t); };
+  const halfOf = (im) => { const c = document.createElement("canvas"); c.width = Math.max(1, im.naturalWidth >> 1); c.height = Math.max(1, im.naturalHeight >> 1);
+    const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, c.width, c.height); return c; };
+  // Each texture goes up in two separate frames (pixels, then mipmaps) so no single frame eats the whole upload.
+  const queue = (i) => {
+    const ep = ++gen[i]; let t = null, small = false;
+    pend.push(() => {
+      if (ep !== gen[i] || disposed) return;
+      const im = img[i]; small = i === 0 && wantHalf; const src = small ? halfOf(im) : im;
+      t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
+      if (src !== im) { src.width = 0; src.height = 0; }
+    });
+    pend.push(() => {
+      if (!t) return;
+      if (ep !== gen[i] || disposed) { gl.deleteTexture(t); t = null; return; }
+      gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); set(t); });
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (i === 0) { del(tex); tex = t; half = small; } else { del(texMap); texMap = t; }
+      if (tex && texMap) needTex = false;
+      t = null;
+    });
   };
-  const load = (src, onImg) => {
-    const im = new Image(); im.decoding = "async";
-    const ok = () => { loading--; onImg(im); }, bad = () => { loading--; };
+  // The image is decoded off the main thread first (img.decode) so texImage2D only copies pixels.
+  const load = (i, src) => {
+    const im = new Image(); im.decoding = "async"; img[i] = im;
+    const ok = () => { loading--; if (i === 0) texA = im.naturalWidth / im.naturalHeight; if (!disposed && !released) queue(i); }, bad = () => { loading--; needTex = false; };
     im.onerror = bad; im.src = src;
     if (im.decode) im.decode().then(ok, () => { if (im.complete && im.naturalWidth) ok(); else bad(); }); else im.onload = ok;
   };
   try {
     const base = (import.meta.env && import.meta.env.BASE_URL) || "/";
-    load(base + "collab/scene.jpg", (im) => { texA = im.naturalWidth / im.naturalHeight; mk(im, 0, (t) => { tex = t; }); });
-    load(base + "collab/scene-map.png", (im) => mk(im, 1, (t) => { texMap = t; }));
+    load(0, base + "collab/scene.jpg");
+    load(1, base + "collab/scene-map.png");
   } catch (e) { loading = 0; /* no photo: procedural scene */ }
   if (!par) poll();
   return {
@@ -494,12 +512,29 @@ export function createGL3D(canvas) {
     warm() {
       if (!poll()) return failed;
       if (pend.length) { pend.shift()(); return false; }
-      return loading <= 0;
+      return loading <= 0 && !needTex;
+    },
+    // Largest on-screen span (in GL pixels) of the photo: small canvases get a half-size level 0, and it is upgraded if the canvas ever grows.
+    setView(span) {
+      const w = (img[0] && img[0].naturalWidth) || 1780, need = w / Math.max(1, span) >= 1.9;
+      if (!viewSet) { viewSet = true; wantHalf = need; return; }
+      if (wantHalf && !need) { wantHalf = false; if (half && !released && img[0] && img[0].complete) queue(0); }
+    },
+    // Section is far away: give the textures back to the GPU. restore() re-uploads them from the kept images (staged by warm()).
+    release() { if (released || disposed) return; released = true; gen[0]++; gen[1]++; del(tex); del(texMap); tex = texMap = null; half = false; needTex = false; },
+    restore() {
+      if (!released || disposed) return; released = false;
+      for (let i = 0; i < 2; i++) if (img[i] && img[i].complete && img[i].naturalWidth) { needTex = true; queue(i); }
+    },
+    dispose() {
+      if (disposed) return; disposed = true; released = true; gen[0]++; gen[1]++; pend.length = 0; del(tex); del(texMap); tex = texMap = null;
+      try { gl.deleteProgram(pr); gl.deleteVertexArray(vao); const x = gl.getExtension("WEBGL_lose_context"); x && x.loseContext(); } catch (e) { /* ignore */ }
     },
     // s: {t, p, tension, calm, hs(0..1 handshake), shake, jx, jy, mouse:[x,y], aspect}
     draw(w, h, s) {
-      if (!poll()) return;
+      if (disposed || released || !poll()) return;
       if (pend.length) pend.shift()();
+      if (needTex && !(tex && texMap)) return;               // textures are coming back: do not flash the procedural fallback
       gl.viewport(0, 0, w, h);
       const a = w / h;
       const hv = Math.max(4.3, 7.6 / a);                       // visible world height at z = 0

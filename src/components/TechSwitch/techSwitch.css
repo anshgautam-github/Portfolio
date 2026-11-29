@@ -303,3 +303,25 @@
   .ts-row { contain: layout paint; }
   .ts-vig { will-change: auto; }
 }
+
+
+/* =====================================================================
+   GPU MEMORY PASS (same picture, far fewer full-screen surfaces)
+   At 2x a full-screen surface is ~15 MB, and during the circle-open both screens exist at once, so the section needed ~250 MB+, past what Chrome will
+   keep (tiles get evicted and redrawn: the flicker). What was creating them:
+   - mask-image on the dot canvas        -> the same fade is now drawn into the canvas (techBg.js): no mask surface
+   - mix-blend-mode on grain / pointer light -> normal blend: on this near-white / near-black ground the result is the same, and no blend surface
+   - the dashed orbit ring rotating forever -> its own ~21 MB layer plus every layer above it promoted; it is now a static ring (phones already had this)
+   - the pointer light was a full-screen gradient repainted on every mouse move -> a 760px disc moved with translate (compositor only)
+   - the opening rim and the headline blur stayed alive while invisible -> dropped when they have nothing to show
+   ===================================================================== */
+.ts-bgc { -webkit-mask-image: none; mask-image: none; }
+.ts-grain { mix-blend-mode: normal; }
+.ts-light::after { animation: none; }
+.ts-light-follow {
+  inset: auto; left: 0; top: 0; width: 760px; height: 760px; mix-blend-mode: normal; will-change: translate;
+  translate: calc(var(--mx) - 380px) calc(var(--my) - 380px);
+  background: radial-gradient(circle closest-side, rgba(239,231,218,.06), transparent 70%);
+}
+.ts-pin.is-dark-off::after, .ts-pin.is-covered::after { display: none; }
+.ts-pin.is-dark-off .ts-h { filter: none; }

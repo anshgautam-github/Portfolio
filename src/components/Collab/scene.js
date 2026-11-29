@@ -11,7 +11,7 @@ export function createScene(glCanvas, fxCanvas) {
   let gl3 = null;
   try { gl3 = createGL3D(glCanvas); } catch (e) { console.warn("[collab] WebGL scene unavailable", e); }
   const ctx = fxCanvas.getContext("2d");
-  let W = 0, H = 0, gw = 2, gh = 2, dpr = 1, S = 1, scale = IS_MOBILE ? 0.46 : IS_LOW_END ? 0.52 : 0.6, maxScale = IS_MOBILE ? 0.56 : 0.7, raisedAt = 0, last = 0, acc = 0, nfr = 0, cool = 0;
+  let W = 0, H = 0, gw = 2, gh = 2, dpr = 1, parked = false, dead = false, scrim = null, S = 1, scale = IS_MOBILE ? 0.46 : IS_LOW_END ? 0.52 : 0.6, maxScale = IS_MOBILE ? 0.56 : 0.7, raisedAt = 0, last = 0, acc = 0, nfr = 0, cool = 0;
   const st = { p: 0, shown: 0, done: false, hs: 0, flash: 0, shake: 0, t: 0, since: 0, onDone: null, onReset: null, mouse: [0, 0], mouseT: [0, 0] };
   const rings = [], parts = [], petals = [];
   let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -20,17 +20,29 @@ export function createScene(glCanvas, fxCanvas) {
   const seeds = Array.from({ length: IS_MOBILE ? 12 : 26 }, () => ({ x: rnd(), y: 0.35 + rnd() * 0.65, z: 0.3 + rnd() * 1.1, ph: rnd() * TAU, r: rnd() * TAU }));
   function newPetal(init) { return { x: rnd(), y: init ? rnd() : -0.1, z: 0.35 + rnd() * 1.0, r: rnd() * TAU, vr: (rnd() - 0.5) * 1.6, ph: rnd() * TAU, c: rnd() }; }
 
+  // Hard ceilings on backing-store pixels (4 bytes each, and the GPU keeps more than one copy): ordinary laptop / 1080p windows are untouched,
+  // only very large windows (4K / ultrawide) are rendered a little below native and stretched by CSS.
+  const FX_MAX_PX = 2.4e6, GL_MAX_PX = 1.5e6;
   function resize() {
+    if (parked || dead) return;
     const r = fxCanvas.getBoundingClientRect();
     dpr = capDpr(1, 1);   // soft sparks / petals do not need retina pixels
+    const area = r.width * r.height * dpr * dpr;
+    if (area > FX_MAX_PX) dpr *= Math.sqrt(FX_MAX_PX / area);
     W = Math.max(2, Math.round(r.width * dpr)); H = Math.max(2, Math.round(r.height * dpr));
-    fxCanvas.width = W; fxCanvas.height = H;
+    if (fxCanvas.width !== W || fxCanvas.height !== H) { fxCanvas.width = W; fxCanvas.height = H; }
     S = Math.max(W / 1750, H / 1050);
+    // the top / bottom darkening that used to be a full-screen CSS layer (a whole extra compositor surface at retina size) now lives in this canvas
+    scrim = ctx.createLinearGradient(0, 0, 0, H);
+    scrim.addColorStop(0, "rgba(14,34,78,.10)"); scrim.addColorStop(0.18, "rgba(14,34,78,0)"); scrim.addColorStop(0.78, "rgba(14,34,78,0)"); scrim.addColorStop(1, "rgba(10,28,50,.18)");
     sizeGL();
   }
   function sizeGL() {
-    gw = Math.max(2, Math.round(W / dpr * Math.min(dpr, 1.25) * scale)); gh = Math.max(2, Math.round(H / dpr * Math.min(dpr, 1.25) * scale));
+    if (parked || dead) return;
+    let k = Math.min(dpr, 1.25) / dpr * scale; gw = Math.max(2, Math.round(W * k)); gh = Math.max(2, Math.round(H * k));
+    if (gw * gh > GL_MAX_PX) { const q = Math.sqrt(GL_MAX_PX / (gw * gh)); gw = Math.max(2, Math.round(gw * q)); gh = Math.max(2, Math.round(gh * q)); }
     if (glCanvas.width !== gw || glCanvas.height !== gh) { glCanvas.width = gw; glCanvas.height = gh; }
+    if (gl3 && gl3.setView) { const km = Math.min(dpr, 1.25) / dpr * maxScale; gl3.setView(Math.max(W * km, H * km * 1.445)); }
   }
 
   function burst(cx, cy, n) {
@@ -58,6 +70,7 @@ export function createScene(glCanvas, fxCanvas) {
   }
 
   function frame(dt, holding) {
+    if (parked || dead) return;
     dt = Math.max(0, Math.min(dt, 0.05)); st.t += dt; st.since += dt;
     if (!st.done) {
       if (holding) st.p = Math.min(1, st.p + dt / 2.8); else st.p = Math.max(0, st.p - dt / 1.1);
@@ -167,9 +180,16 @@ export function createScene(glCanvas, fxCanvas) {
       ctx.fillStyle = fg; ctx.fillRect(0, cy - fh / 2, W, fh);
     }
     ctx.restore();
+    if (scrim) { ctx.fillStyle = scrim; ctx.fillRect(0, 0, W, H); }
   }
 
   function reset() { st.p = 0; st.done = false; st.hs = 0; st.since = 0; parts.length = 0; rings.length = 0; st.onReset && st.onReset(); }
+  // Park: the section is several screens away. Shrink both canvases to 1x1 and hand the textures back so the GPU holds almost nothing for it;
+  // unpark() re-allocates everything (textures are re-uploaded in stages by warm()). Scene state (hand pose, counters) is kept.
+  function park() { if (parked || dead) return; parked = true; if (gl3 && gl3.release) gl3.release(); glCanvas.width = 1; glCanvas.height = 1; fxCanvas.width = 1; fxCanvas.height = 1; }
+  function unpark() { if (!parked || dead) return; parked = false; if (gl3 && gl3.restore) gl3.restore(); resize(); last = 0; acc = 0; nfr = 0; cool = performance.now() + 600; }
+  // Free the WebGL context, textures and both canvases (React unmount / hot reload): browsers cap live contexts, and leaked ones eat GPU memory.
+  function dispose() { if (dead) return; dead = true; if (gl3 && gl3.dispose) gl3.dispose(); glCanvas.width = 1; glCanvas.height = 1; fxCanvas.width = 1; fxCanvas.height = 1; parts.length = 0; rings.length = 0; }
   function wake() { last = 0; acc = 0; nfr = 0; cool = performance.now() + 600; }
-  return { st, frame, resize, reset, wake, warm: () => (gl3 ? gl3.warm() : true) };
+  return { st, frame, resize, reset, wake, park, unpark, dispose, isParked: () => parked, warm: () => (gl3 ? gl3.warm() : true) };
 }

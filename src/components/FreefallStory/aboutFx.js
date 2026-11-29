@@ -12,7 +12,7 @@ const TAU = Math.PI * 2;
 const COLS = ["rgba(126,162,255,.58)", "rgba(154,123,255,.52)", "rgba(111,227,255,.55)"]; // periwinkle, violet, cyan (the manifesto's key-word colours)
 const HOT = "rgba(220,232,255,.7)";
 
-export function mountAboutFx(host) {
+export function mountAboutFx(host, opts = {}) {
   const wrap = host && host.querySelector(".about-fx");
   const cv = wrap && wrap.querySelector(".afx-cv");
   if (!cv) return () => {};
@@ -39,6 +39,7 @@ export function mountAboutFx(host) {
     W = host.clientWidth; H = host.clientHeight;
     if (!W || !H) return;
     dpr = capDpr(1.5, 1);
+    if (opts.maxPx) dpr = Math.max(0.6, Math.min(dpr, Math.sqrt(opts.maxPx / (W * H))));   // the canvas is as tall as the whole About section: keep its texture bounded
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalCompositeOperation = "source-over";

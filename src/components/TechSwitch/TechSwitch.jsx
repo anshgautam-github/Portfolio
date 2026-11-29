@@ -152,6 +152,7 @@ export default function TechSwitch() {
     };
     btn.addEventListener("click", onFlip);
 
+    pin.style.setProperty("--mx", `${pin.clientWidth / 2}px`); pin.style.setProperty("--my", `${pin.clientHeight / 2}px`);   // the pointer light is placed with translate (px), so it needs a pixel start
     const stopBg = mountTechBg(root.querySelector(".ts-bgc"), pin);
     apply();
     return () => { stopBg(); st.kill(); inSt.kill(); riseSt.kill(); io.disconnect(); cancelAnimationFrame(raf); anims.forEach((a) => a.cancel()); btn.removeEventListener("click", onFlip); pin.removeEventListener("pointermove", onMove); };

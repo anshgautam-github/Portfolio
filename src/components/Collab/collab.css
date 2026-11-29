@@ -189,3 +189,6 @@
 .cb-chip em.cb-bump { animation: cb-bump .6s cubic-bezier(.2, 1.5, .4, 1) both; animation-play-state: running !important; }
 @keyframes cb-bump { 0% { transform: scale(1.9); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .cb-chip em.cb-bump { animation: none; } }
+
+/* GPU memory: while the scene is parked (far off screen) the 1x1 GL canvas is hidden so only the flat sky colour of .cb shows; the top/bottom scrim is painted inside the fx canvas */
+.cb.is-parked .cb-gl { visibility: hidden; }

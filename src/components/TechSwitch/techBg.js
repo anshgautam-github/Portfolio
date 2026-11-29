@@ -28,7 +28,7 @@ export function mountTechBg(canvas, host) {
 
   const loop = (now) => {
     raf = 0; if (!vis) return;
-    if (MOBILE && (host.classList.contains("is-covered") || (now - last < 32))) { raf = requestAnimationFrame(loop); return; }
+    if (host.classList.contains("is-covered") || (MOBILE && now - last < 32)) { raf = requestAnimationFrame(loop); return; }   // fully covered by the dark wall: nothing to draw (any device)
     const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
     const t = now / 1000;
     const live = P.has && now - P.last < 3500;
@@ -79,6 +79,14 @@ export function mountTechBg(canvas, host) {
     ctx.strokeStyle = `rgba(24,20,16,${live ? 0.3 : 0.12})`; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(P.x, P.y, 28 + Math.sin(t * 2) * 2, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(P.x - 40, P.y); ctx.lineTo(P.x - 18, P.y); ctx.moveTo(P.x + 18, P.y); ctx.lineTo(P.x + 40, P.y); ctx.moveTo(P.x, P.y - 40); ctx.lineTo(P.x, P.y - 18); ctx.moveTo(P.x, P.y + 18); ctx.lineTo(P.x, P.y + 40); ctx.stroke();
+    // The edge fade used to be a CSS mask-image on this canvas, which made Chrome build a second full-screen surface (~15 MB at 2x) just to apply it.
+    // It is the same radial falloff (ellipse 110% x 100% at 50% 52%, opaque to 55%, then down to 50%), applied here to what was just drawn instead.
+    ctx.save();
+    ctx.translate(W * 0.5, H * 0.52); ctx.scale(W * 1.1, H);
+    const fade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    fade.addColorStop(0, "rgba(0,0,0,1)"); fade.addColorStop(0.55, "rgba(0,0,0,1)"); fade.addColorStop(1, "rgba(0,0,0,.5)");
+    ctx.globalCompositeOperation = "destination-in"; ctx.fillStyle = fade; ctx.fillRect(-2, -2, 4, 4);
+    ctx.restore();
     raf = requestAnimationFrame(loop);
   };
   const io = new IntersectionObserver(([e]) => { vis = e.isIntersecting && !reduce; if (vis && !raf) { last = 0; raf = requestAnimationFrame(loop); } else if (!vis && raf) { cancelAnimationFrame(raf); raf = 0; } }, { rootMargin: "50px" });
